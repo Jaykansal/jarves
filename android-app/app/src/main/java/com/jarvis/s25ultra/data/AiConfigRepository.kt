@@ -32,8 +32,8 @@ class AiConfigRepository(context: Context) {
             vibrantSideGridsEnabled = prefs.getBoolean("vibrant_side_grids", true),
             wakeWordPhrase = prefs.getString("wake_word_phrase", "jarvis") ?: "jarvis",
             femaleVoiceEnabled = prefs.getBoolean("female_voice_enabled", true),
-            voicePitch = prefs.getFloat("voice_pitch", 1.14f),
-            voiceSpeed = prefs.getFloat("voice_speed", 1.02f)
+            voicePitch = prefs.getFloat("voice_pitch", 1.32f),
+            voiceSpeed = prefs.getFloat("voice_speed", 1.07f)
         )
     }
 
@@ -62,8 +62,8 @@ class AiConfigRepository(context: Context) {
             .putBoolean("vibrant_side_grids", config.vibrantSideGridsEnabled)
             .putString("wake_word_phrase", config.wakeWordPhrase.trim().lowercase().ifEmpty { "jarvis" })
             .putBoolean("female_voice_enabled", config.femaleVoiceEnabled)
-            .putFloat("voice_pitch", config.voicePitch.coerceIn(0.75f, 1.5f))
-            .putFloat("voice_speed", config.voiceSpeed.coerceIn(0.75f, 1.4f))
+            .putFloat("voice_pitch", config.voicePitch.coerceIn(0.75f, 1.65f))
+            .putFloat("voice_speed", config.voiceSpeed.coerceIn(0.75f, 1.45f))
             .apply()
     }
 

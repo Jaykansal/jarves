@@ -63,8 +63,8 @@ data class AiConfig(
     val vibrantSideGridsEnabled: Boolean = true,
     val wakeWordPhrase: String = "jarvis",
     val femaleVoiceEnabled: Boolean = true,
-    val voicePitch: Float = 1.14f,
-    val voiceSpeed: Float = 1.02f
+    val voicePitch: Float = 1.32f,
+    val voiceSpeed: Float = 1.07f
 ) {
     companion object {
         const val DEFAULT_JARVIS_PERSONA =

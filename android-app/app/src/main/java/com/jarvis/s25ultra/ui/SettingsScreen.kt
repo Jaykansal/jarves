@@ -305,24 +305,47 @@ fun SettingsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Girl Assistant Voice Mode", color = JarvisColors.TextPrimary, fontWeight = FontWeight.Medium)
-                    Text("Selects female Hindi/English voice with warm feminine pitch", color = JarvisColors.TextSecondary, fontSize = 12.sp)
+                    Text("Anime Girl Assistant Voice", color = JarvisColors.TextPrimary, fontWeight = FontWeight.Medium)
+                    Text("Bright, sweet anime-girl tone for Hindi & English", color = JarvisColors.TextSecondary, fontSize = 12.sp)
                 }
                 Switch(
                     checked = draft.femaleVoiceEnabled,
                     onCheckedChange = {
                         draft = draft.copy(
                             femaleVoiceEnabled = it,
-                            voicePitch = if (it) 1.14f else 0.92f
+                            voicePitch = if (it) 1.32f else 0.92f,
+                            voiceSpeed = if (it) 1.07f else 1.02f
                         )
                     },
                     colors = SwitchDefaults.colors(checkedThumbColor = JarvisColors.VoidBlack, checkedTrackColor = JarvisColors.ArcCyan)
                 )
             }
             if (draft.femaleVoiceEnabled) {
+                Spacer(modifier = Modifier.height(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(
+                        Triple("Anime Girl", 1.32f, 1.07f),
+                        Triple("Sweet Girl", 1.22f, 1.04f),
+                        Triple("Soft Warm", 1.12f, 1.00f)
+                    ).forEach { (label, p, s) ->
+                        val active = kotlin.math.abs(draft.voicePitch - p) < 0.03f
+                        Text(
+                            text = label,
+                            color = if (active) JarvisColors.VoidBlack else JarvisColors.ArcCyan,
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (active) JarvisColors.ArcCyan else Color(0xFF0E172A))
+                                .border(1.dp, JarvisColors.ArcCyan.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+                                .clickable { draft = draft.copy(voicePitch = p, voiceSpeed = s) }
+                                .padding(horizontal = 9.dp, vertical = 5.dp)
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Voice Tone Pitch: ${"%.2f".format(draft.voicePitch)}x",
+                    text = "Voice Pitch: ${"%.2f".format(draft.voicePitch)}x  •  Speed: ${"%.2f".format(draft.voiceSpeed)}x",
                     color = JarvisColors.ArcCyan,
                     fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace
@@ -330,7 +353,7 @@ fun SettingsScreen(
                 Slider(
                     value = draft.voicePitch,
                     onValueChange = { draft = draft.copy(voicePitch = it) },
-                    valueRange = 0.95f..1.40f,
+                    valueRange = 0.95f..1.55f,
                     colors = SliderDefaults.colors(thumbColor = JarvisColors.ArcCyan, activeTrackColor = JarvisColors.ArcCyan)
                 )
             }

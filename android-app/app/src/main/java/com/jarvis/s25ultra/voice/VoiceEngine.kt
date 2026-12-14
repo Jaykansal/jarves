@@ -33,8 +33,8 @@ class VoiceEngine(
 
     private var speechLocaleTag: String = "en-IN"
     private var femaleVoiceEnabled: Boolean = true
-    private var voicePitch: Float = 1.14f
-    private var voiceSpeed: Float = 1.02f
+    private var voicePitch: Float = 1.32f
+    private var voiceSpeed: Float = 1.07f
 
     init {
         initTts()
@@ -46,8 +46,8 @@ class VoiceEngine(
 
     fun updateVoiceProfile(femaleEnabled: Boolean, pitch: Float, speed: Float) {
         femaleVoiceEnabled = femaleEnabled
-        voicePitch = pitch.coerceIn(0.75f, 1.5f)
-        voiceSpeed = speed.coerceIn(0.75f, 1.4f)
+        voicePitch = pitch.coerceIn(0.75f, 1.65f)
+        voiceSpeed = speed.coerceIn(0.75f, 1.45f)
         applyVoiceSelection(Locale.forLanguageTag(speechLocaleTag))
     }
 
@@ -197,9 +197,10 @@ class VoiceEngine(
                 val femaleTokens = listOf(
                     "female", "woman", "girl", "lekha", "veena", "aditi", "kajal",
                     "raveena", "aria", "jenny", "samantha", "tessa", "sfg", "iob",
-                    "en-in-x-enc", "en-in-x-end", "hi-in-x-hia", "hi-in-x-hid", "f00"
+                    "tpf", "gba", "en-in-x-enc", "en-in-x-end", "en-in-x-ena",
+                    "hi-in-x-hia", "hi-in-x-hid", "hi-in-x-hic", "f00"
                 )
-                val maleTokens = listOf("male", "man", "rishi", "daniel", "arthur", "en-in-x-ene", "hi-in-x-hie")
+                val maleTokens = listOf("male", "man", "rishi", "daniel", "arthur", "en-in-x-ene", "en-in-x-end-network", "hi-in-x-hie", "hi-in-x-hif", "iom")
 
                 val langVoices = allVoices.filter {
                     it.locale.language.equals(preferredLocale.language, ignoreCase = true)
@@ -208,15 +209,16 @@ class VoiceEngine(
                 val chosen = langVoices
                     .filter { v ->
                         val n = v.name.lowercase(Locale.ROOT)
-                        maleTokens.none { it in n } || femaleTokens.any { it in n }
+                        femaleTokens.any { it in n } || maleTokens.none { it in n }
                     }
                     .maxByOrNull { v ->
                         val n = v.name.lowercase(Locale.ROOT)
                         var score = 0
                         if (v.locale.country.equals(preferredLocale.country, ignoreCase = true)) score += 3
-                        if (femaleTokens.any { it in n }) score += 8
+                        if (femaleTokens.any { it in n }) score += 12
+                        if (maleTokens.any { it in n }) score -= 10
                         if (!v.isNetworkConnectionRequired) score += 2
-                        if (v.quality >= android.speech.tts.Voice.QUALITY_HIGH) score += 2
+                        if (v.quality >= android.speech.tts.Voice.QUALITY_HIGH) score += 3
                         score
                     }
                 if (chosen != null) {
