@@ -143,6 +143,11 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
         viewModelScope.launch {
+            if (_uiState.value.telemetry.networkType == "WI-FI" && !onDeviceLlm.isModelReady()) {
+                onDeviceLlm.downloadOfflineModel()
+            }
+        }
+        viewModelScope.launch {
             while (true) {
                 _uiState.update { it.copy(telemetry = toolExecutor.readTelemetry()) }
                 delay(5000)

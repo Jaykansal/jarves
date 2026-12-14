@@ -663,48 +663,71 @@ class DeviceToolExecutor(
         val encoded = URLEncoder.encode(query, "UTF-8")
         val ddgReq = Request.Builder()
             .url("https://api.duckduckgo.com/?q=$encoded&format=json&no_html=1&skip_disambig=1")
-            .header("User-Agent", "JarvisS25Ultra/1.0")
+            .header("User-Agent", "EnidS25Ultra/2.2")
             .build()
 
         val results = mutableListOf<String>()
-        httpClient.newCall(ddgReq).execute().use { resp ->
-            val body = resp.body?.string().orEmpty()
-            if (resp.isSuccessful && body.isNotBlank()) {
-                val json = JSONObject(body)
-                val abstractText = json.optString("AbstractText")
-                if (abstractText.isNotBlank()) results.add("Summary: $abstractText")
-                val answer = json.optString("Answer")
-                if (answer.isNotBlank()) results.add("Direct Answer: $answer")
-                val related = json.optJSONArray("RelatedTopics")
-                if (related != null) {
-                    for (i in 0 until minOf(3, related.length())) {
-                        val item = related.optJSONObject(i)
-                        val text = item?.optString("Text").orEmpty()
-                        if (text.isNotBlank()) results.add("- $text")
+        runCatching {
+            httpClient.newCall(ddgReq).execute().use { resp ->
+                val body = resp.body?.string().orEmpty()
+                if (resp.isSuccessful && body.isNotBlank()) {
+                    val json = JSONObject(body)
+                    val abstractText = json.optString("AbstractText")
+                    if (abstractText.isNotBlank()) results.add(abstractText)
+                    val answer = json.optString("Answer")
+                    if (answer.isNotBlank()) results.add(answer)
+                    val related = json.optJSONArray("RelatedTopics")
+                    if (results.isEmpty() && related != null) {
+                        for (i in 0 until minOf(2, related.length())) {
+                            val item = related.optJSONObject(i)
+                            val text = item?.optString("Text").orEmpty()
+                            if (text.isNotBlank()) results.add(text)
+                        }
                     }
                 }
             }
         }
 
         if (results.isEmpty()) {
-            val wikiReq = Request.Builder()
-                .url("https://en.wikipedia.org/api/rest_v1/page/summary/${URLEncoder.encode(query.replace(' ', '_'), "UTF-8")}")
-                .header("User-Agent", "JarvisS25Ultra/1.0")
-                .build()
-            httpClient.newCall(wikiReq).execute().use { resp ->
-                if (resp.isSuccessful) {
-                    val json = JSONObject(resp.body?.string().orEmpty())
-                    val extract = json.optString("extract")
-                    if (extract.isNotBlank()) results.add("Wikipedia: $extract")
+            val hasHindi = query.any { it in '\u0900'..'\u097F' }
+            val langs = if (hasHindi) listOf("hi", "en") else listOf("en", "hi")
+            for (lang in langs) {
+                val extract = searchWikipediaTopExtract(lang, query)
+                if (!extract.isNullOrBlank()) {
+                    results.add(extract)
+                    break
                 }
             }
         }
 
         return if (results.isNotEmpty()) {
-            results.joinToString("\n")
+            results.joinToString("\n").take(900)
         } else {
-            "No instant web abstract found for '$query'. Answer using your knowledge or suggest opening the browser."
+            "No instant web abstract found for '$query'."
         }
+    }
+
+    private fun searchWikipediaTopExtract(lang: String, query: String): String? {
+        return runCatching {
+            val encoded = URLEncoder.encode(query, "UTF-8")
+            val searchUrl = "https://$lang.wikipedia.org/w/api.php?action=query&list=search&srsearch=$encoded&srlimit=1&format=json"
+            val req = Request.Builder().url(searchUrl).header("User-Agent", "EnidS25Ultra/2.2").build()
+            val topTitle = httpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return null
+                val arr = JSONObject(resp.body?.string().orEmpty())
+                    .optJSONObject("query")
+                    ?.optJSONArray("search")
+                if (arr != null && arr.length() > 0) arr.getJSONObject(0).optString("title") else null
+            }
+            if (topTitle.isNullOrBlank()) return null
+
+            val summaryUrl = "https://$lang.wikipedia.org/api/rest_v1/page/summary/${URLEncoder.encode(topTitle.replace(' ', '_'), "UTF-8")}"
+            val sumReq = Request.Builder().url(summaryUrl).header("User-Agent", "EnidS25Ultra/2.2").build()
+            httpClient.newCall(sumReq).execute().use { resp ->
+                if (!resp.isSuccessful) return null
+                JSONObject(resp.body?.string().orEmpty()).optString("extract").takeIf { it.isNotBlank() }
+            }
+        }.getOrNull()
     }
 
     companion object {

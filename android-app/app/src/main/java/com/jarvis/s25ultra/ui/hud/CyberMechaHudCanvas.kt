@@ -386,6 +386,16 @@ private fun DrawScope.drawEnidHologramFace(
     drawCircle(color = accent.copy(alpha = 0.4f), radius = 7.dp.toPx(), center = Offset(cx, cy - scaleR * 0.52f))
 
     for (dir in listOf(-1f, 1f)) {
+        val cheekCenter = Offset(cx + dir * scaleR * 0.28f, cy + scaleR * 0.14f)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0x38FF6EC7), Color.Transparent),
+                center = cheekCenter,
+                radius = scaleR * 0.16f
+            ),
+            radius = scaleR * 0.16f,
+            center = cheekCenter
+        )
         val cheekContour = Path().apply {
             moveTo(cx + dir * scaleR * 0.45f, cy + scaleR * 0.04f)
             quadraticTo(cx + dir * scaleR * 0.32f, cy + scaleR * 0.24f, cx + dir * scaleR * 0.18f, cy + scaleR * 0.34f)

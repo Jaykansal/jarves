@@ -1,5 +1,7 @@
 package com.jarvis.s25ultra.system
 
+import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -10,7 +12,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
-import android.Manifest
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -30,7 +34,14 @@ import com.jarvis.s25ultra.LockScreenJarvisActivity
 import com.jarvis.s25ultra.MainActivity
 import com.jarvis.s25ultra.data.AiConfigRepository
 import com.jarvis.s25ultra.ui.hud.SystemSideGridView
+import kotlin.math.sqrt
 
+/**
+ * Always-on background microphone & side-grid service for E.N.I.D.
+ * Uses a low-power AudioRecord VAD loop to keep the mic hardware alive even when
+ * the S25 Ultra screen is OFF, triggering SpeechRecognizer on voice activity and
+ * waking LockScreenJarvisActivity via Full-Screen Intent when "Hi Enid" is heard.
+ */
 class JarvisAlwaysOnService : Service() {
 
     private val handler = Handler(Looper.getMainLooper())
@@ -38,13 +49,18 @@ class JarvisAlwaysOnService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var sideGridView: SystemSideGridView? = null
     private var windowManager: WindowManager? = null
+    @Volatile
     private var isRunning = false
+    @Volatile
+    private var vadThread: Thread? = null
+    @Volatile
+    private var vadActive = false
     private lateinit var configRepo: AiConfigRepository
 
     override fun onCreate() {
         super.onCreate()
         configRepo = AiConfigRepository(this)
-        createNotificationChannel()
+        createNotificationChannels()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             ServiceCompat.startForeground(
                 this,
@@ -59,7 +75,7 @@ class JarvisAlwaysOnService : Service() {
         attachSideGridOverlayIfAllowed()
         isRunning = true
         isServiceActive = true
-        scheduleWakeListening(300L)
+        startVadLoop()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -115,19 +131,89 @@ class JarvisAlwaysOnService : Service() {
 
     private fun acquireWakeLock() {
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "JarvisS25Ultra::AlwaysOnWakeLock").apply {
-            acquire(60 * 60 * 1000L)
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "EnidS25Ultra::AlwaysOnWakeLock").apply {
+            acquire(6 * 60 * 60 * 1000L)
         }
     }
 
-    private fun scheduleWakeListening(delayMs: Long) {
-        if (!isRunning) return
-        handler.removeCallbacksAndMessages(null)
-        handler.postDelayed({ startPassiveWakeListen() }, delayMs)
+    @SuppressLint("MissingPermission")
+    private fun startVadLoop() {
+        if (!isRunning || vadActive) return
+        val hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (!hasMic) return
+
+        vadActive = true
+        vadThread = Thread {
+            val sampleRate = 16000
+            val minBuf = AudioRecord.getMinBufferSize(
+                sampleRate,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT
+            ).coerceAtLeast(3200)
+            val buffer = ShortArray(1600)
+
+            var recorder: AudioRecord? = null
+            try {
+                recorder = AudioRecord(
+                    MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                    sampleRate,
+                    AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    minBuf
+                )
+                if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+                    vadActive = false
+                    handler.postDelayed({ startPassiveWakeListen() }, 500L)
+                    return@Thread
+                }
+                recorder.startRecording()
+                var speechFrames = 0
+                while (isRunning && vadActive) {
+                    val read = recorder.read(buffer, 0, buffer.size)
+                    if (read <= 0) {
+                        Thread.sleep(60)
+                        continue
+                    }
+                    var sumSq = 0.0
+                    for (i in 0 until read) {
+                        val s = buffer[i].toDouble()
+                        sumSq += s * s
+                    }
+                    val rms = sqrt(sumSq / read)
+                    if (rms > 650.0) {
+                        speechFrames++
+                        if (speechFrames >= 2) {
+                            // Voice activity detected: release AudioRecord briefly and run SpeechRecognizer
+                            vadActive = false
+                            break
+                        }
+                    } else {
+                        speechFrames = 0
+                    }
+                }
+            } catch (_: Throwable) {
+                vadActive = false
+            } finally {
+                runCatching { recorder?.stop() }
+                runCatching { recorder?.release() }
+            }
+
+            if (isRunning) {
+                handler.post { startPassiveWakeListen() }
+            }
+        }.apply {
+            name = "EnidVadThread"
+            isDaemon = true
+            start()
+        }
     }
 
     private fun startPassiveWakeListen() {
-        if (!isRunning || !SpeechRecognizer.isRecognitionAvailable(this)) return
+        if (!isRunning) return
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            handler.postDelayed({ startVadLoop() }, 2000L)
+            return
+        }
         destroyRecognizer()
 
         val cfg = configRepo.loadConfig()
@@ -141,7 +227,8 @@ class JarvisAlwaysOnService : Service() {
             override fun onEndOfSpeech() {}
 
             override fun onError(error: Int) {
-                scheduleWakeListening(if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 1200L else 550L)
+                destroyRecognizer()
+                handler.postDelayed({ startVadLoop() }, 450L)
             }
 
             override fun onResults(results: Bundle?) {
@@ -165,7 +252,9 @@ class JarvisAlwaysOnService : Service() {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, cfg.speechLocale)
             putExtra("android.speech.extra.EXTRA_ADDITIONAL_LANGUAGES", arrayOf("hi-IN", "en-IN"))
         }
-        runCatching { sr.startListening(intent) }.onFailure { scheduleWakeListening(1000L) }
+        runCatching { sr.startListening(intent) }.onFailure {
+            handler.postDelayed({ startVadLoop() }, 1000L)
+        }
     }
 
     private fun containsWakeWord(text: String, wakePhrase: String): Boolean {
@@ -182,7 +271,8 @@ class JarvisAlwaysOnService : Service() {
 
     private fun handleHeardPhrase(text: String, wakePhrase: String) {
         if (!containsWakeWord(text, wakePhrase)) {
-            scheduleWakeListening(350L)
+            destroyRecognizer()
+            handler.postDelayed({ startVadLoop() }, 350L)
             return
         }
 
@@ -194,11 +284,7 @@ class JarvisAlwaysOnService : Service() {
             .trim()
 
         if (!isScreenOn) {
-            val lockIntent = Intent(this, LockScreenJarvisActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                putExtra(EXTRA_INITIAL_COMMAND, extractedCommand)
-            }
-            startActivity(lockIntent)
+            wakeScreenAndLaunchLockHud(extractedCommand)
         } else {
             val mainIntent = Intent(this, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -207,7 +293,47 @@ class JarvisAlwaysOnService : Service() {
             }
             startActivity(mainIntent)
         }
-        scheduleWakeListening(4500L)
+        handler.postDelayed({ startVadLoop() }, 5000L)
+    }
+
+    private fun wakeScreenAndLaunchLockHud(initialCommand: String) {
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        @Suppress("DEPRECATION")
+        val screenWake = pm.newWakeLock(
+            PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
+            "EnidS25Ultra::ScreenWake"
+        )
+        runCatching { screenWake.acquire(8000L) }
+
+        val lockIntent = Intent(this, LockScreenJarvisActivity::class.java).apply {
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+            )
+            putExtra(EXTRA_INITIAL_COMMAND, initialCommand)
+        }
+
+        val fullScreenPending = PendingIntent.getActivity(
+            this,
+            2051,
+            lockIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val wakeNotif = NotificationCompat.Builder(this, WAKE_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setContentTitle("E.N.I.D. Listening")
+            .setContentText("Hi Jay, speaking...")
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setFullScreenIntent(fullScreenPending, true)
+            .setAutoCancel(true)
+            .build()
+
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.notify(WAKE_NOTIF_ID, wakeNotif)
+        runCatching { startActivity(lockIntent) }
     }
 
     private fun destroyRecognizer() {
@@ -218,15 +344,23 @@ class JarvisAlwaysOnService : Service() {
         recognizer = null
     }
 
-    private fun createNotificationChannel() {
+    private fun createNotificationChannels() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "J.A.R.V.I.S. Always-On Wake Core",
-                NotificationManager.IMPORTANCE_LOW
-            )
             val nm = getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(channel)
+            nm.createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL_ID,
+                    "E.N.I.D. Background Core",
+                    NotificationManager.IMPORTANCE_LOW
+                )
+            )
+            nm.createNotificationChannel(
+                NotificationChannel(
+                    WAKE_CHANNEL_ID,
+                    "E.N.I.D. Screen-Off Wake",
+                    NotificationManager.IMPORTANCE_HIGH
+                )
+            )
         }
     }
 
@@ -245,7 +379,7 @@ class JarvisAlwaysOnService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("E.N.I.D. Active")
-            .setContentText("Listening for 'Hi Enid' in background")
+            .setContentText("Listening for 'Hi Enid' even when screen is off")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentIntent(openIntent)
             .addAction(android.R.drawable.ic_media_pause, "Pause", stopIntent)
@@ -256,6 +390,8 @@ class JarvisAlwaysOnService : Service() {
     override fun onDestroy() {
         isRunning = false
         isServiceActive = false
+        vadActive = false
+        vadThread?.interrupt()
         handler.removeCallbacksAndMessages(null)
         destroyRecognizer()
         removeSideGridOverlay()
@@ -268,8 +404,10 @@ class JarvisAlwaysOnService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
-        private const val CHANNEL_ID = "jarvis_always_on_channel"
+        private const val CHANNEL_ID = "enid_always_on_channel"
+        private const val WAKE_CHANNEL_ID = "enid_screen_off_wake_channel"
         private const val NOTIF_ID = 2050
+        private const val WAKE_NOTIF_ID = 2051
         const val ACTION_STOP = "com.jarvis.s25ultra.STOP_ALWAYS_ON"
         const val EXTRA_VOICE_WAKE = "extra_voice_wake"
         const val EXTRA_INITIAL_COMMAND = "extra_initial_command"

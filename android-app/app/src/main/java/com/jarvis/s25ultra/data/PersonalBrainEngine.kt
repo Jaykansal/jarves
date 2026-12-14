@@ -114,14 +114,25 @@ class PersonalBrainEngine(private val repo: AiConfigRepository) {
                 "Main bilkul theek hoon aur yahin hoon! Main ENID hoon—aapki personal AI companion. Bataiye aaj main aapki kya madad karoon?"
             listOf("bored", "bore ho", "baat karo", "talk to me", "kuch sunao").any { it in lower } ->
                 "Chaliye baatein karte hain! Aaj aapka din kaisa raha bataiye, ya agar mood ho toh hum koi interesting topic discuss karein?"
+            listOf("diet", "workout", "gym", "weight loss", "muscle").any { it in lower } ->
+                "Balanced fitness ke liye roz 1.6g–2g protein per kg body weight (paneer, eggs, dal, soya, chicken), complex carbs (oats, brown rice, roti), aur 3–4 litre paani rakhein. Subah 45 min strength training + 8,000 steps best result dete hain."
+            listOf("study", "padhai", "focus", "exam", "concentrate").any { it in lower } ->
+                "Smart padhai ke liye Pomodoro technique use karein: 50 min deep study + 10 min break, phone silent par rakhein, aur har topic padhne ke baad bina dekhe 5 bullet points likh kar recall karein."
+            listOf("python", "code", "html", "javascript", "kotlin", "program").any { it in lower } && ("example" in lower || "loop" in lower || "hello" in lower || "kaise" in lower) ->
+                when {
+                    "python" in lower -> "Python me loop example:\n```python\nfor i in range(1, 6):\n    print('Step:', i)\n```"
+                    "html" in lower -> "Simple HTML template:\n```html\n<!DOCTYPE html><html><body><h1>Hello</h1></body></html>\n```"
+                    else -> "Main coding me help kar sakti hoon—bataiye kis language aur kis feature ka code chahiye?"
+                }
             else -> null
         }
     }
 
     fun cleanSearchTopic(prompt: String): String {
         return prompt
-            .replace(Regex("(?i)^(what is|who is|where is|explain|tell me about|define|search for|search|batao|kya hai|kaun hai)\\s+"), "")
-            .replace(Regex("(?i)\\s+(kya hai|kaun hai|ke baare me batao|batao)$"), "")
+            .replace(Regex("(?i)^(what is|who is|where is|why is|how does|how to|explain|tell me about|define|search for|search|batao|mujhe batao)\\s+"), "")
+            .replace(Regex("(?i)\\s+(kya hai|kaun hai|kaise hota hai|kyu hota hai|ke baare me batao|batao|kya hota hai)\\??$"), "")
+            .replace("?", "")
             .trim()
     }
 

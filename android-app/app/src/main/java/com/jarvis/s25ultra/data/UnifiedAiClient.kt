@@ -110,8 +110,8 @@ class UnifiedAiClient(
             }
         }
 
-        // 4. Built-in Live Knowledge Synthesizer (DuckDuckGo + Wikipedia)
-        val searchTopic = personalBrain.cleanSearchTopic(userPrompt)
+        // 4. Built-in Live Knowledge Synthesizer (DuckDuckGo + Wikipedia EN/HI)
+        val searchTopic = personalBrain.cleanSearchTopic(userPrompt).ifBlank { userPrompt }
         if (searchTopic.length >= 2) {
             onToolExecuting("Checking knowledge matrix...")
             val webAns = runCatching { toolExecutor.searchWeb(searchTopic) }.getOrNull()
@@ -123,9 +123,12 @@ class UnifiedAiClient(
             }
         }
 
-        return AiTurnResult(
-            replyText = "Maine aapki yeh baat samajh kar apne brain me save kar li hai. Agar aap iske baare me aur detail me poochhenge ya koi command denge, main turant help karungi."
-        )
+        val fallback = if (onDeviceLlm.status.value.state == OfflineModelState.DOWNLOADING) {
+            "Mera deep neural pack abhi background me install ho raha hai (${onDeviceLlm.status.value.progressPercent}%). Is dauraan main aapke phone ke saare commands, calls, memory aur web answers turant de sakti hoon!"
+        } else {
+            "Main aapki baat samajh rahi hoon—ispar aur detail ke liye aap mujhse clear topic pooch sakte hain ya Settings me Deep Offline Brain install complete hone dein."
+        }
+        return AiTurnResult(replyText = fallback)
     }
 
     private fun runGeminiLoop(
