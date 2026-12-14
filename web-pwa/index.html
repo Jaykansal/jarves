@@ -274,11 +274,12 @@
   <div class="modal" id="settingsModal">
     <h2>J.A.R.V.I.S 2050 // JAY SIR CONFIG</h2>
     <div class="field">
-      <label>AI Provider</label>
+      <label>AI Brain Mode</label>
       <select id="cfgProvider" onchange="onProviderChange()">
-        <option value="gemini">Google Gemini (Recommended)</option>
-        <option value="openai">OpenAI</option>
-        <option value="openrouter">OpenRouter (100+ Models)</option>
+        <option value="independent">Own Independent Brain (No API Key)</option>
+        <option value="gemini">Google Gemini (Optional Cloud)</option>
+        <option value="openai">OpenAI (Optional Cloud)</option>
+        <option value="openrouter">OpenRouter (Optional Cloud)</option>
       </select>
     </div>
     <div class="field">
@@ -358,9 +359,9 @@
     }));
 
     const cfg = JSON.parse(localStorage.getItem('jarvis_2050_cfg') || JSON.stringify({
-      provider: 'gemini',
+      provider: 'independent',
       apiKey: '',
-      model: 'gemini-2.5-flash',
+      model: 'J.A.R.V.I.S. Local Core',
       lang: 'en-IN',
       autoSpeak: true,
       girlVoice: true
@@ -786,11 +787,21 @@
       persistBrain();
 
       const lower = prompt.toLowerCase();
-      if (!cfg.apiKey) {
+      if (cfg.provider === 'independent' || !cfg.apiKey) {
         if (lower.includes('kya yaad') || lower.includes('what do you remember') || lower.includes('mere baare')) {
           const reply = memories.length
             ? `Hi Jay Sir, mujhe aapke baare me yeh yaad hai: ${memories.slice(0, 5).map(m => m.key + ': ' + m.value).join(', ')}.`
             : 'Hi Jay Sir! Abhi humari memories banana shuru hi hui hain—apni koi bhi personal baat bataiye, main save kar lungi.';
+          history.push({ role: 'model', text: reply }); persistBrain();
+          addMessage('jarvis', reply); speak(reply); return;
+        }
+        if (/(joke|chutkula|hasao)/i.test(lower)) {
+          const reply = 'Hi Jay Sir! Suniye: Ek din AI ne phone se poocha, Tum itne smart kaise ho? Phone bola, Kyunki mujhe Jay Sir chalate hain!';
+          history.push({ role: 'model', text: reply }); persistBrain();
+          addMessage('jarvis', reply); speak(reply); return;
+        }
+        if (/(shayari|poetry|motivate|quote)/i.test(lower)) {
+          const reply = 'Hi Jay Sir! Sitaron se aage jahan aur bhi hain, abhi aapki kamyabi ke imtihan aur bhi hain — bas aage badhte rahiye, main hamesha aapke saath hoon.';
           history.push({ role: 'model', text: reply }); persistBrain();
           addMessage('jarvis', reply); speak(reply); return;
         }
@@ -809,7 +820,7 @@
           history.push({ role: 'model', text: reply }); persistBrain();
           addMessage('jarvis', reply); speak(reply); return;
         }
-        if (/^calculate\s+([0-9+\-*/().\s]+)$/i.test(prompt)) {
+        if (/^(?:calculate\s+)?[0-9+\-*/().\s]+$/i.test(prompt) && /[+\-*/]/.test(prompt)) {
           try {
             const ans = Function(`"use strict"; return (${prompt.replace(/^calculate\s+/i, '')})`)();
             const reply = `Hi Jay Sir, result hai: ${ans}`;
@@ -817,10 +828,10 @@
             addMessage('jarvis', reply); speak(reply); return;
           } catch {}
         }
-        if (lower.includes('wikipedia') || lower.includes('search')) {
-          const q = prompt.replace(/search wikipedia for|search for|wikipedia/gi, '').trim();
+        const topic = prompt.replace(/^(what is|who is|explain|tell me about|search wikipedia for|search for|wikipedia|batao)\s+/i, '').replace(/\s+(kya hai|kaun hai|batao)$/i, '').trim();
+        if (topic.length >= 2) {
           try {
-            const r = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(q.replace(/\s+/g, '_'))}`);
+            const r = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(topic.replace(/\s+/g, '_'))}`);
             if (r.ok) {
               const j = await r.json();
               if (j.extract) {
@@ -831,7 +842,7 @@
             }
           } catch {}
         }
-        const reply = 'Hi Jay Sir! Main aapki personal baatein aur feelings save kar rahi hoon. Deep AI conversations ke liye CONFIG me apna Gemini, OpenAI, ya OpenRouter API key daaliye.';
+        const reply = 'Hi Jay Sir! Maine aapki baat apne Personal Brain me save kar li hai. Full offline 1.5B neural model ke liye Android APK me Brain Vault se Offline AI Brain download kar sakte hain!';
         history.push({ role: 'model', text: reply }); persistBrain();
         addMessage('jarvis', reply); speak(reply); return;
       }
@@ -895,7 +906,7 @@
     function closeSettings() { document.getElementById('settingsModal').classList.remove('open'); }
     function onProviderChange() {
       const p = document.getElementById('cfgProvider').value;
-      const defaults = { gemini: 'gemini-2.5-flash', openai: 'gpt-4o-mini', openrouter: 'google/gemini-2.5-flash' };
+      const defaults = { independent: 'J.A.R.V.I.S. Local Core', gemini: 'gemini-2.5-flash', openai: 'gpt-4o-mini', openrouter: 'google/gemini-2.5-flash' };
       document.getElementById('cfgModel').value = defaults[p];
     }
     function saveSettings() {

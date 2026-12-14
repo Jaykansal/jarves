@@ -10,6 +10,8 @@ import android.util.Base64
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.jarvis.s25ultra.data.AiConfigRepository
+import com.jarvis.s25ultra.data.OfflineModelStatus
+import com.jarvis.s25ultra.data.OnDeviceLlmEngine
 import com.jarvis.s25ultra.data.PersonalBrainEngine
 import com.jarvis.s25ultra.data.UnifiedAiClient
 import com.jarvis.s25ultra.model.AiConfig
@@ -46,15 +48,17 @@ data class JarvisUiState(
     val ownerVoiceEnrolled: Boolean = false,
     val isEnrollingVoice: Boolean = false,
     val brainState: BrainState = BrainState(),
-    val memories: List<MemoryEntry> = emptyList()
+    val memories: List<MemoryEntry> = emptyList(),
+    val offlineModel: OfflineModelStatus = OfflineModelStatus()
 )
 
 class JarvisViewModel(application: Application) : AndroidViewModel(application) {
 
     private val configRepository = AiConfigRepository(application)
     private val personalBrain = PersonalBrainEngine(configRepository)
+    private val onDeviceLlm = OnDeviceLlmEngine(application)
     private val toolExecutor = DeviceToolExecutor(application, configRepository)
-    private val aiClient = UnifiedAiClient(toolExecutor, configRepository, personalBrain)
+    private val aiClient = UnifiedAiClient(toolExecutor, configRepository, personalBrain, onDeviceLlm)
 
     private val savedHistory = configRepository.loadConversationHistory()
     private val initialMessages = if (savedHistory.isNotEmpty()) {
@@ -134,11 +138,26 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
             JarvisAlwaysOnService.start(getApplication())
         }
         viewModelScope.launch {
+            onDeviceLlm.status.collect { modelStatus ->
+                _uiState.update { it.copy(offlineModel = modelStatus) }
+            }
+        }
+        viewModelScope.launch {
             while (true) {
                 _uiState.update { it.copy(telemetry = toolExecutor.readTelemetry()) }
                 delay(5000)
             }
         }
+    }
+
+    fun startOfflineModelDownload() {
+        viewModelScope.launch {
+            onDeviceLlm.downloadOfflineModel()
+        }
+    }
+
+    fun deleteOfflineModel() {
+        onDeviceLlm.deleteModel()
     }
 
     fun dismissBootOverlay() {
@@ -393,6 +412,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
 
     override fun onCleared() {
         voiceEngine.release()
+        onDeviceLlm.close()
         super.onCleared()
     }
 }

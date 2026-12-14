@@ -173,6 +173,9 @@ private fun JarvisRootApp(viewModel: JarvisViewModel) {
             BrainMemoryScreen(
                 brainState = state.brainState,
                 memories = state.memories,
+                offlineModel = state.offlineModel,
+                onDownloadOfflineModel = { viewModel.startOfflineModelDownload() },
+                onDeleteOfflineModel = { viewModel.deleteOfflineModel() },
                 onAddMemory = { k, v, cat -> viewModel.addManualMemory(k, v, cat) },
                 onDeleteMemory = { id -> viewModel.deleteMemory(id) },
                 onBack = { showBrainVault = false }
@@ -183,8 +186,11 @@ private fun JarvisRootApp(viewModel: JarvisViewModel) {
                 accessibilityActive = state.telemetry.accessibilityActive,
                 ownerVoiceEnrolled = state.ownerVoiceEnrolled,
                 isEnrollingVoice = state.isEnrollingVoice,
+                offlineModel = state.offlineModel,
                 onSwitchProvider = { viewModel.switchProviderDefaults(it) },
                 onSave = { viewModel.saveConfig(it) },
+                onDownloadOfflineModel = { viewModel.startOfflineModelDownload() },
+                onDeleteOfflineModel = { viewModel.deleteOfflineModel() },
                 onEnrollVoice = { viewModel.enrollOwnerVoice() },
                 onClearVoice = { viewModel.clearOwnerVoice() },
                 onOpenAccessibility = { viewModel.openDevicePanel("accessibility") },

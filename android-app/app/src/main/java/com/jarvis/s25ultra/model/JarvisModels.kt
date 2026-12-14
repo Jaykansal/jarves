@@ -17,26 +17,32 @@ enum class AiProvider(
     val defaultBaseUrl: String,
     val hint: String
 ) {
+    INDEPENDENT(
+        displayName = "Own Brain (No API Key)",
+        defaultModel = "J.A.R.V.I.S. Local Core",
+        defaultBaseUrl = "local://on-device",
+        hint = "100% Independent! Works immediately with zero API key. Optional 1.5GB Offline LLM download inside."
+    ),
     GEMINI(
         displayName = "Google Gemini",
         defaultModel = "gemini-2.5-flash",
         defaultBaseUrl = "https://generativelanguage.googleapis.com/v1beta",
-        hint = "Get a key from Google AI Studio"
+        hint = "Optional cloud model from Google AI Studio"
     ),
     OPENAI(
         displayName = "OpenAI",
         defaultModel = "gpt-4o-mini",
         defaultBaseUrl = "https://api.openai.com/v1",
-        hint = "Standard OpenAI API key"
+        hint = "Optional OpenAI API key"
     ),
     OPENROUTER(
         displayName = "OpenRouter",
         defaultModel = "google/gemini-2.5-flash",
         defaultBaseUrl = "https://openrouter.ai/api/v1",
-        hint = "Access 100+ models (Claude, GPT, DeepSeek, Llama)"
+        hint = "Optional 100+ cloud models"
     ),
     OLLAMA(
-        displayName = "Ollama (Local)",
+        displayName = "Ollama (LAN)",
         defaultModel = "llama3.2",
         defaultBaseUrl = "http://192.168.1.100:11434/v1",
         hint = "Local LAN or Termux OpenAI-compatible server"
@@ -44,10 +50,10 @@ enum class AiProvider(
 }
 
 data class AiConfig(
-    val provider: AiProvider = AiProvider.GEMINI,
+    val provider: AiProvider = AiProvider.INDEPENDENT,
     val apiKey: String = "",
-    val model: String = AiProvider.GEMINI.defaultModel,
-    val baseUrl: String = AiProvider.GEMINI.defaultBaseUrl,
+    val model: String = AiProvider.INDEPENDENT.defaultModel,
+    val baseUrl: String = AiProvider.INDEPENDENT.defaultBaseUrl,
     val customPersona: String = DEFAULT_JARVIS_PERSONA,
     val autoSpeak: Boolean = true,
     val continuousListening: Boolean = false,

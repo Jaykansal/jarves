@@ -138,7 +138,100 @@ class DeviceToolExecutor(
     }
 
     fun tryLocalFallbackCommand(prompt: String): String? {
-        val lower = prompt.lowercase(Locale.ROOT).trim()
+        val original = prompt.trim()
+        val lower = original.lowercase(Locale.ROOT)
+
+        // Exact math expression evaluation
+        val mathMatch = Regex("^(?:calculate|calc|solve|kitna hoga|hisab)?\\s*([0-9]+(?:\\.[0-9]+)?\\s*[+\\-*/x×÷]\\s*[0-9]+(?:\\.[0-9]+)?(?:\\s*[+\\-*/x×÷]\\s*[0-9]+(?:\\.[0-9]+)?)*)\\s*\\??$", RegexOption.IGNORE_CASE).find(original)
+        if (mathMatch != null) {
+            val expr = mathMatch.groupValues[1].replace('x', '*').replace('×', '*').replace('÷', '/')
+            val ans = evalSimpleMath(expr)
+            if (ans != null) return "Calculation result: $ans"
+        }
+
+        // Volume percentage (e.g. "volume 70%", "awaaz 50 percent")
+        Regex("(?:volume|awaaz|awaz|sound).*?(\\d{1,3})\\s*(?:%|percent)?").find(lower)?.let { m ->
+            val pct = m.groupValues[1].toIntOrNull()
+            if (pct != null && pct in 0..100) return adjustVolume("", pct)
+        }
+
+        // Dynamic timer (e.g. "set timer for 10 minutes", "5 minute ka timer", "30 sec timer")
+        Regex("timer.*?(\\d+)\\s*(sec|second|seconds|min|minute|minutes|hr|hour|hours)|(\\d+)\\s*(sec|second|seconds|min|minute|minutes|hr|hour|hours).*?timer").find(lower)?.let { m ->
+            val num = (m.groupValues[1].ifBlank { m.groupValues[3] }).toIntOrNull()
+            val unit = m.groupValues[2].ifBlank { m.groupValues[4] }
+            if (num != null && num > 0) {
+                val secs = when {
+                    unit.startsWith("hr") || unit.startsWith("hour") -> num * 3600
+                    unit.startsWith("min") -> num * 60
+                    else -> num
+                }
+                return setTimer(secs, "Jarvis Timer")
+            }
+        }
+
+        // Dynamic alarm (e.g. "alarm 7:30", "subah 6 baje alarm", "alarm for 18:45")
+        if ("alarm" in lower) {
+            Regex("(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm|baje)?").find(lower)?.let { m ->
+                var hr = m.groupValues[1].toIntOrNull() ?: 8
+                val min = m.groupValues[2].toIntOrNull() ?: 0
+                val ampm = m.groupValues[3]
+                if (ampm == "pm" && hr < 12) hr += 12
+                if (ampm == "am" && hr == 12) hr = 0
+                if ("shaam" in lower || "raat" in lower) {
+                    if (hr in 1..11) hr += 12
+                }
+                return setAlarm(hr, min, "Jarvis Alarm")
+            }
+        }
+
+        // Dynamic call by number or contact name
+        Regex("^(?:call|dial|phone lagao|call karo)\\s+(.+)$", RegexOption.IGNORE_CASE).find(original)?.let { m ->
+            val target = m.groupValues[1].trim()
+            return callByNameOrNumber(target)
+        }
+        Regex("^(.+?)\\s+ko\\s+call\\s+(?:karo|lagao)$", RegexOption.IGNORE_CASE).find(original)?.let { m ->
+            val target = m.groupValues[1].trim()
+            return callByNameOrNumber(target)
+        }
+
+        // Dynamic navigation
+        Regex("^(?:navigate to|maps to|directions to|rasta dikhao)\\s+(.+)$", RegexOption.IGNORE_CASE).find(original)?.let { m ->
+            return navigateMaps(m.groupValues[1].trim())
+        }
+
+        // Dynamic YouTube/media play
+        Regex("^(?:play|youtube|gaana bajao|song bajao|play song)\\s+(.+)$", RegexOption.IGNORE_CASE).find(original)?.let { m ->
+            val q = m.groupValues[1].trim()
+            if (q.isNotBlank() && q.lowercase() !in listOf("music", "song", "gaana", "media")) {
+                return playMedia(q)
+            }
+        }
+
+        // Dynamic tap / type via Accessibility
+        Regex("^(?:tap|click|press)\\s+(.+)$", RegexOption.IGNORE_CASE).find(original)?.let { m ->
+            return tapScreenText(m.groupValues[1].trim())
+        }
+        Regex("^(.+?)\\s+(?:par tap karo|dabao)$", RegexOption.IGNORE_CASE).find(original)?.let { m ->
+            return tapScreenText(m.groupValues[1].trim())
+        }
+        Regex("^(?:type|likho)\\s+(.+)$", RegexOption.IGNORE_CASE).find(original)?.let { m ->
+            return typeOnScreen(m.groupValues[1].trim())
+        }
+
+        // Dynamic "open <any app>" or "<any app> kholo"
+        Regex("^(?:open|launch|start)\\s+([a-zA-Z0-9 ._+-]{2,32})$", RegexOption.IGNORE_CASE).find(original)?.let { m ->
+            val target = m.groupValues[1].trim()
+            if (target.lowercase() == "settings") return openSystemSettings("main")
+            return openApp(target)
+        }
+        Regex("^([a-zA-Z0-9 ._+-]{2,32})\\s+(?:kholo|open karo|chalu karo)$", RegexOption.IGNORE_CASE).find(original)?.let { m ->
+            val target = m.groupValues[1].trim()
+            if ("flashlight" !in target.lowercase() && "torch" !in target.lowercase()) {
+                if (target.lowercase() == "settings") return openSystemSettings("main")
+                return openApp(target)
+            }
+        }
+
         return when {
             ("flashlight" in lower || "torch" in lower || "light" in lower) &&
                 ("on" in lower || "chalu" in lower || "jalao" in lower || "enable" in lower || "kholo" in lower) ->
@@ -146,8 +239,9 @@ class DeviceToolExecutor(
             ("flashlight" in lower || "torch" in lower || "light" in lower) &&
                 ("off" in lower || "band" in lower || "bujhao" in lower || "disable" in lower) ->
                 toggleFlashlight(false)
-            "battery" in lower || "device status" in lower || "charge" in lower || "halat" in lower ->
+            "battery" in lower || "device status" in lower || "storage" in lower || "halat" in lower ->
                 getDeviceStatus()
+            "read screen" in lower || "screen padho" in lower || "screen pe kya" in lower -> readScreen()
             "screenshot" in lower || "screen shot" in lower -> performSystemAction("SCREENSHOT")
             "lock screen" in lower || "phone lock" in lower || "screen band" in lower ->
                 performSystemAction("LOCK_SCREEN")
@@ -162,20 +256,6 @@ class DeviceToolExecutor(
             "silent" in lower -> setRingerMode("SILENT")
             "vibrate" in lower -> setRingerMode("VIBRATE")
             "ring" in lower && "mode" in lower -> setRingerMode("NORMAL")
-            "camera" in lower && ("open" in lower || "kholo" in lower || "chalu" in lower) ->
-                openApp("Camera")
-            "youtube" in lower && ("open" in lower || "kholo" in lower || "chalu" in lower) ->
-                openApp("YouTube")
-            "whatsapp" in lower && ("open" in lower || "kholo" in lower || "chalu" in lower) ->
-                openApp("WhatsApp")
-            "chrome" in lower && ("open" in lower || "kholo" in lower) -> openApp("Chrome")
-            "spotify" in lower && ("open" in lower || "kholo" in lower) -> openApp("Spotify")
-            "instagram" in lower && ("open" in lower || "kholo" in lower) -> openApp("Instagram")
-            "maps" in lower && ("open" in lower || "kholo" in lower) -> openApp("Maps")
-            "notes" in lower && ("open" in lower || "kholo" in lower) -> openApp("Notes")
-            "gallery" in lower && ("open" in lower || "kholo" in lower) -> openApp("Gallery")
-            "calculator" in lower && ("open" in lower || "kholo" in lower) -> openApp("Calculator")
-            "settings" in lower && ("open" in lower || "kholo" in lower) -> openSystemSettings("main")
             "pause" in lower && ("music" in lower || "gaana" in lower || "song" in lower || "video" in lower) ->
                 controlMedia("PAUSE")
             ("play" in lower || "resume" in lower || "chalu" in lower) &&
@@ -187,9 +267,48 @@ class DeviceToolExecutor(
             "volume down" in lower || "awaaz kam" in lower || "awaz kam" in lower ->
                 adjustVolume("DOWN", -1)
             "mute" in lower || "awaaz band" in lower -> adjustVolume("MUTE", -1)
-            "timer" in lower && "5" in lower -> setTimer(300, "Jarvis 5m Timer")
             else -> null
         }
+    }
+
+    private fun callByNameOrNumber(target: String): String {
+        val digits = target.filter { it.isDigit() || it == '+' }
+        if (digits.length >= 6) return makeCall(digits)
+        val contactResult = findContact(target)
+        val firstNumber = Regex(":\\s*([+0-9\\- ()]{6,})").find(contactResult)?.groupValues?.get(1)
+        return if (!firstNumber.isNullOrBlank()) {
+            makeCall(firstNumber)
+        } else {
+            contactResult
+        }
+    }
+
+    private fun evalSimpleMath(expr: String): String? {
+        return runCatching {
+            val tokens = Regex("(\\d+(?:\\.\\d+)?|[+\\-*/])").findAll(expr).map { it.value }.toList()
+            if (tokens.isEmpty()) return null
+            val nums = mutableListOf<Double>()
+            val ops = mutableListOf<String>()
+            for (t in tokens) {
+                val d = t.toDoubleOrNull()
+                if (d != null) {
+                    if (ops.isNotEmpty() && (ops.last() == "*" || ops.last() == "/")) {
+                        val op = ops.removeAt(ops.lastIndex)
+                        val prev = nums.removeAt(nums.lastIndex)
+                        nums.add(if (op == "*") prev * d else prev / d)
+                    } else {
+                        nums.add(d)
+                    }
+                } else {
+                    ops.add(t)
+                }
+            }
+            var total = nums[0]
+            for (i in ops.indices) {
+                total = if (ops[i] == "+") total + nums[i + 1] else total - nums[i + 1]
+            }
+            if (total % 1.0 == 0.0) total.toLong().toString() else "%.4f".format(total).trimEnd('0').trimEnd('.')
+        }.getOrNull()
     }
 
     private fun openApp(appName: String): String {
@@ -539,7 +658,7 @@ class DeviceToolExecutor(
         return "Copied text to S25 Ultra clipboard."
     }
 
-    private fun searchWeb(query: String): String {
+    fun searchWeb(query: String): String {
         if (query.isBlank()) return "Search query cannot be empty."
         val encoded = URLEncoder.encode(query, "UTF-8")
         val ddgReq = Request.Builder()

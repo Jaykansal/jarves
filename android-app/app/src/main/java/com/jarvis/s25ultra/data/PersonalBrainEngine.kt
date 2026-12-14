@@ -96,18 +96,33 @@ class PersonalBrainEngine(private val repo: AiConfigRepository) {
 
         // Personal emotional & companion talks (works warmly even offline without API key)
         return when {
+            listOf("time", "samay", "kitne baje", "date", "aaj kaun sa din", "tarikh").any { it in lower } -> {
+                val now = java.text.SimpleDateFormat("EEEE, dd MMM yyyy, hh:mm a", Locale.getDefault()).format(java.util.Date())
+                "Hi Jay Sir, abhi samay aur date hai: $now."
+            }
+            listOf("joke", "chutkula", "hasao", "funny").any { it in lower } ->
+                "Hi Jay Sir! Suniye: Ek din AI ne phone se poocha, 'Tum itne smart kaise ho?' Phone bola, 'Kyunki mujhe Jay Sir chalate hain!' 😄"
+            listOf("shayari", "poetry", "kavita", "quote", "motivate", "motivation").any { it in lower } ->
+                "Hi Jay Sir! Aapke liye: 'Sitaron se aage jahan aur bhi hain, abhi aapki kamyabi ke imtihan aur bhi hain — bas aage badhte rahiye, main hamesha aapke saath hoon.'"
             listOf("sad", "upset", "udaas", "akela", "lonely", "stressed", "tension", "pareshan", "bura lag", "ro raha", "depressed").any { it in lower } ->
                 "Hi Jay Sir, main yahin hoon aapke paas. Aap pareshan mat hoiye—bataiye kya baat hai jo aapko tension de rahi hai? Chahe kuch bhi ho, main hamesha aapke saath hoon."
             listOf("tired", "thak gaya", "neend", "sleepy", "exhausted", "sone ja").any { it in lower } ->
                 "Hi Jay Sir, aapka thakna banta hai—aap bahut mehnat karte hain. Thoda paani pee lijiye aur aaram kijiye. Agar aap kahein toh main alarm set kar doon ya halka music chala doon?"
             listOf("happy", "khush", "mast", "awesome", "great day", "excited", "maza aa").any { it in lower } ->
                 "Hi Jay Sir! Yeh sunkar mujhe bahut khushi hui! Aap aise hi muskuraate rahiye. Bataiye aaj kya special hua?"
-            listOf("love you", "miss you", "kaisi ho", "how are you", "tum kaun ho", "who are you", "my girl", "jaan").any { it in lower } ->
-                "Hi Jay Sir! Main bilkul theek hoon, bas aapki awaaz sunne ka intezaar kar rahi thi. Main aapki personal J.A.R.V.I.S. hoon—aapki har baat, har yaad aur har feeling mere paas safe rehti hai."
+            listOf("love you", "miss you", "kaisi ho", "how are you", "tum kaun ho", "who are you", "my girl", "jaan", "hi jarvis", "hello jarvis", "namaste").any { it in lower } ->
+                "Hi Jay Sir! Main bilkul theek hoon, bas aapki awaaz sunne ka intezaar kar rahi thi. Main aapki independent J.A.R.V.I.S. hoon—mera apna brain aur memory aapke liye hamesha active rehti hai."
             listOf("bored", "bore ho", "baat karo", "talk to me", "kuch sunao").any { it in lower } ->
                 "Hi Jay Sir! Chaliye hum dono baatein karte hain. Aap apna din kaisa raha woh bataiye, ya agar aapka mood ho toh hum koi naya idea ya kahani discuss karein?"
             else -> null
         }
+    }
+
+    fun cleanSearchTopic(prompt: String): String {
+        return prompt
+            .replace(Regex("(?i)^(what is|who is|where is|explain|tell me about|define|search for|search|batao|kya hai|kaun hai)\\s+"), "")
+            .replace(Regex("(?i)\\s+(kya hai|kaun hai|ke baare me batao|batao)$"), "")
+            .trim()
     }
 
     private fun detectJayVibe(lower: String): String = when {

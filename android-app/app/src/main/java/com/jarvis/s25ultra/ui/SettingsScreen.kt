@@ -31,6 +31,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -54,6 +55,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jarvis.s25ultra.data.OfflineModelState
+import com.jarvis.s25ultra.data.OfflineModelStatus
 import com.jarvis.s25ultra.model.AiConfig
 import com.jarvis.s25ultra.model.AiProvider
 import com.jarvis.s25ultra.ui.theme.JarvisColors
@@ -65,8 +68,11 @@ fun SettingsScreen(
     accessibilityActive: Boolean,
     ownerVoiceEnrolled: Boolean,
     isEnrollingVoice: Boolean,
+    offlineModel: OfflineModelStatus,
     onSwitchProvider: (AiProvider) -> AiConfig,
     onSave: (AiConfig) -> Unit,
+    onDownloadOfflineModel: () -> Unit,
+    onDeleteOfflineModel: () -> Unit,
     onEnrollVoice: () -> Unit,
     onClearVoice: () -> Unit,
     onOpenAccessibility: () -> Unit,
@@ -164,44 +170,92 @@ fun SettingsScreen(
         )
 
         Spacer(modifier = Modifier.height(14.dp))
-        OutlinedTextField(
-            value = draft.apiKey,
-            onValueChange = { draft = draft.copy(apiKey = it) },
-            label = { Text("API Key (${draft.provider.displayName})") },
-            singleLine = true,
-            visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
-            trailingIcon = {
-                IconButton(onClick = { showKey = !showKey }) {
-                    Icon(
-                        imageVector = if (showKey) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                        contentDescription = "Toggle key",
-                        tint = JarvisColors.ArcCyan
+        if (draft.provider == AiProvider.INDEPENDENT) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(JarvisColors.PanelDark)
+                    .border(1.dp, JarvisColors.ArcCyan.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                    .padding(14.dp)
+            ) {
+                Text(
+                    text = "INDEPENDENT BRAIN ACTIVE (NO API KEY NEEDED)",
+                    color = JarvisColors.EmeraldSpeak,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = offlineModel.detail,
+                    color = JarvisColors.TextPrimary,
+                    fontSize = 12.sp
+                )
+                if (offlineModel.state == OfflineModelState.DOWNLOADING) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        progress = { offlineModel.progressPercent / 100f },
+                        color = JarvisColors.ArcCyan,
+                        trackColor = Color(0xFF1E293B),
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
-            },
-            colors = fieldColors,
-            modifier = Modifier.fillMaxWidth()
-        )
+                Spacer(modifier = Modifier.height(10.dp))
+                if (offlineModel.state == OfflineModelState.READY) {
+                    OutlinedButton(onClick = onDeleteOfflineModel, modifier = Modifier.fillMaxWidth()) {
+                        Text("Delete 1.5GB Offline Model", color = JarvisColors.CrimsonAlert)
+                    }
+                } else if (offlineModel.state != OfflineModelState.DOWNLOADING) {
+                    Button(
+                        onClick = onDownloadOfflineModel,
+                        colors = ButtonDefaults.buttonColors(containerColor = JarvisColors.NeuralViolet, contentColor = Color.White),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("DOWNLOAD OFFLINE AI BRAIN (1.5 GB)", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        } else {
+            OutlinedTextField(
+                value = draft.apiKey,
+                onValueChange = { draft = draft.copy(apiKey = it) },
+                label = { Text("API Key (${draft.provider.displayName})") },
+                singleLine = true,
+                visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { showKey = !showKey }) {
+                        Icon(
+                            imageVector = if (showKey) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                            contentDescription = "Toggle key",
+                            tint = JarvisColors.ArcCyan
+                        )
+                    }
+                },
+                colors = fieldColors,
+                modifier = Modifier.fillMaxWidth()
+            )
 
-        Spacer(modifier = Modifier.height(12.dp))
-        OutlinedTextField(
-            value = draft.model,
-            onValueChange = { draft = draft.copy(model = it) },
-            label = { Text("Model ID") },
-            singleLine = true,
-            colors = fieldColors,
-            modifier = Modifier.fillMaxWidth()
-        )
+            Spacer(modifier = Modifier.height(12.dp))
+            OutlinedTextField(
+                value = draft.model,
+                onValueChange = { draft = draft.copy(model = it) },
+                label = { Text("Model ID") },
+                singleLine = true,
+                colors = fieldColors,
+                modifier = Modifier.fillMaxWidth()
+            )
 
-        Spacer(modifier = Modifier.height(12.dp))
-        OutlinedTextField(
-            value = draft.baseUrl,
-            onValueChange = { draft = draft.copy(baseUrl = it) },
-            label = { Text("Endpoint Base URL") },
-            singleLine = true,
-            colors = fieldColors,
-            modifier = Modifier.fillMaxWidth()
-        )
+            Spacer(modifier = Modifier.height(12.dp))
+            OutlinedTextField(
+                value = draft.baseUrl,
+                onValueChange = { draft = draft.copy(baseUrl = it) },
+                label = { Text("Endpoint Base URL") },
+                singleLine = true,
+                colors = fieldColors,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
 
         Spacer(modifier = Modifier.height(12.dp))
         OutlinedTextField(

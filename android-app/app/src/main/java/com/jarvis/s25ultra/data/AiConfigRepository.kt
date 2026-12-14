@@ -15,8 +15,8 @@ class AiConfigRepository(context: Context) {
     private val prefs = context.getSharedPreferences("jarvis_s25_prefs", Context.MODE_PRIVATE)
 
     fun loadConfig(): AiConfig {
-        val providerName = prefs.getString("provider", AiProvider.GEMINI.name) ?: AiProvider.GEMINI.name
-        val provider = runCatching { AiProvider.valueOf(providerName) }.getOrDefault(AiProvider.GEMINI)
+        val providerName = prefs.getString("provider", AiProvider.INDEPENDENT.name) ?: AiProvider.INDEPENDENT.name
+        val provider = runCatching { AiProvider.valueOf(providerName) }.getOrDefault(AiProvider.INDEPENDENT)
         return AiConfig(
             provider = provider,
             apiKey = prefs.getString("api_key_${provider.name}", "") ?: "",

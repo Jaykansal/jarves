@@ -12,8 +12,11 @@ android {
         applicationId = "com.jarvis.s25ultra"
         minSdk = 28
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "2.0.0"
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
     }
 
     buildTypes {
@@ -54,5 +57,6 @@ dependencies {
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.mediapipe.tasks.genai)
     debugImplementation(libs.androidx.ui.tooling)
 }

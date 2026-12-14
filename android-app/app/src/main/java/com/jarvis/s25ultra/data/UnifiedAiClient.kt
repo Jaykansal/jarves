@@ -23,7 +23,8 @@ data class AiTurnResult(
 class UnifiedAiClient(
     private val toolExecutor: DeviceToolExecutor,
     private val configRepository: AiConfigRepository,
-    private val personalBrain: PersonalBrainEngine
+    private val personalBrain: PersonalBrainEngine,
+    private val onDeviceLlm: OnDeviceLlmEngine
 ) {
     private val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
@@ -42,20 +43,12 @@ class UnifiedAiClient(
     ): AiTurnResult = withContext(Dispatchers.IO) {
         val brainUpdate = personalBrain.processUserThought(userPrompt)
 
-        if (config.apiKey.isBlank() && config.provider != AiProvider.OLLAMA) {
-            val localDevice = toolExecutor.tryLocalFallbackCommand(userPrompt)
-            if (localDevice != null) {
-                return@withContext AiTurnResult(
-                    replyText = "Hi Jay Sir, $localDevice\n\n(Add your Gemini / OpenAI / OpenRouter API key in Settings for full Hindi/English AI talks.)",
-                    executedTools = listOf(localDevice)
-                )
-            }
-            val personalReply = personalBrain.generateLocalPersonalReply(userPrompt, brainUpdate)
-            if (personalReply != null) {
-                return@withContext AiTurnResult(replyText = personalReply)
-            }
-            return@withContext AiTurnResult(
-                replyText = "Hi Jay Sir! Main aapki personal baatein aur feelings yaad rakh sakti hoon aur phone ke offline commands (flashlight, apps, screenshot, lock, volume, battery) abhi bhi chala sakti hoon. Deep AI conversations ke liye Settings me apna ${config.provider.displayName} API key add kar dijiye."
+        if (config.provider == AiProvider.INDEPENDENT || (config.apiKey.isBlank() && config.provider != AiProvider.OLLAMA)) {
+            return@withContext runIndependentBrainTurn(
+                config = config,
+                userPrompt = userPrompt,
+                brainUpdate = brainUpdate,
+                onToolExecuting = onToolExecuting
             )
         }
 
@@ -74,11 +67,65 @@ class UnifiedAiClient(
         }
 
         when (config.provider) {
+            AiProvider.INDEPENDENT -> runIndependentBrainTurn(config, userPrompt, brainUpdate, onToolExecuting)
             AiProvider.GEMINI -> runGeminiLoop(config, systemPrompt, history, userPrompt, imageBase64, onToolExecuting)
             AiProvider.OPENAI,
             AiProvider.OPENROUTER,
             AiProvider.OLLAMA -> runOpenAiCompatibleLoop(config, systemPrompt, history, userPrompt, imageBase64, onToolExecuting)
         }
+    }
+
+    private suspend fun runIndependentBrainTurn(
+        config: AiConfig,
+        userPrompt: String,
+        brainUpdate: BrainUpdateResult,
+        onToolExecuting: (String) -> Unit
+    ): AiTurnResult {
+        // 1. Instant Zero-Latency Device & S25 Ultra Action Router
+        val localDevice = toolExecutor.tryLocalFallbackCommand(userPrompt)
+        if (localDevice != null) {
+            return AiTurnResult(
+                replyText = "Hi Jay Sir, $localDevice",
+                executedTools = listOf(localDevice)
+            )
+        }
+
+        // 2. Personal Talks, Memory Recall, Mood & Emotional Companion Brain
+        val personalReply = personalBrain.generateLocalPersonalReply(userPrompt, brainUpdate)
+        if (personalReply != null) {
+            return AiTurnResult(replyText = personalReply)
+        }
+
+        // 3. True On-Device Offline Neural LLM (Qwen2.5-1.5B via MediaPipe, zero API key!)
+        if (onDeviceLlm.isModelReady()) {
+            onToolExecuting("Thinking on Offline Neural Brain...")
+            val sysPrompt = buildString {
+                append(config.customPersona)
+                append(personalBrain.buildBrainContextPrompt())
+                append("\nYou are running 100% offline inside Jay Sir's S25 Ultra. Reply concisely and warmly as 'Hi Jay Sir'.")
+            }
+            val llmReply = runCatching { onDeviceLlm.generateReply(sysPrompt, userPrompt) }.getOrNull()
+            if (!llmReply.isNullOrBlank()) {
+                return AiTurnResult(replyText = llmReply)
+            }
+        }
+
+        // 4. Built-in Live Knowledge Synthesizer (Zero API Key, DuckDuckGo + Wikipedia)
+        val searchTopic = personalBrain.cleanSearchTopic(userPrompt)
+        if (searchTopic.length >= 2) {
+            onToolExecuting("Searching Knowledge Matrix...")
+            val webAns = runCatching { toolExecutor.searchWeb(searchTopic) }.getOrNull()
+            if (!webAns.isNullOrBlank() && !webAns.startsWith("No instant web abstract")) {
+                return AiTurnResult(
+                    replyText = "Hi Jay Sir! $webAns",
+                    executedTools = listOf("Knowledge Lookup: $searchTopic")
+                )
+            }
+        }
+
+        return AiTurnResult(
+            replyText = "Hi Jay Sir! Maine aapki yeh baat apne brain me note kar li hai. Agar aap chahte hain ki main bina kisi API key ke har complex sawaal, coding aur deep baatein 100% offline samjhoon, toh Brain Vault (🧠) ya Settings me ek baar 'Download Offline AI Brain (1.5 GB)' par tap kar dijiye!"
+        )
     }
 
     private fun runGeminiLoop(

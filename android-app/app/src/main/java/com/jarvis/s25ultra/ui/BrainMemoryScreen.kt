@@ -26,6 +26,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -42,6 +44,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jarvis.s25ultra.data.OfflineModelState
+import com.jarvis.s25ultra.data.OfflineModelStatus
 import com.jarvis.s25ultra.model.BrainState
 import com.jarvis.s25ultra.model.MemoryCategory
 import com.jarvis.s25ultra.model.MemoryEntry
@@ -52,6 +56,9 @@ import com.jarvis.s25ultra.ui.theme.JarvisColors
 fun BrainMemoryScreen(
     brainState: BrainState,
     memories: List<MemoryEntry>,
+    offlineModel: OfflineModelStatus,
+    onDownloadOfflineModel: () -> Unit,
+    onDeleteOfflineModel: () -> Unit,
     onAddMemory: (String, String, MemoryCategory) -> Unit,
     onDeleteMemory: (String) -> Unit,
     onBack: () -> Unit
@@ -120,6 +127,36 @@ fun BrainMemoryScreen(
                 fontSize = 11.sp,
                 fontFamily = FontFamily.Monospace
             )
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = "ON-DEVICE NEURAL MODEL: ${offlineModel.detail}",
+                color = if (offlineModel.state == OfflineModelState.READY) JarvisColors.EmeraldSpeak else JarvisColors.ArcCyan,
+                fontSize = 11.sp,
+                fontFamily = FontFamily.Monospace
+            )
+            if (offlineModel.state == OfflineModelState.DOWNLOADING) {
+                Spacer(modifier = Modifier.height(6.dp))
+                LinearProgressIndicator(
+                    progress = { offlineModel.progressPercent / 100f },
+                    color = JarvisColors.ArcCyan,
+                    trackColor = Color(0xFF1E293B),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            if (offlineModel.state == OfflineModelState.READY) {
+                OutlinedButton(onClick = onDeleteOfflineModel, modifier = Modifier.fillMaxWidth()) {
+                    Text("Remove 1.5GB Offline Model (Free Space)", color = JarvisColors.CrimsonAlert, fontSize = 12.sp)
+                }
+            } else if (offlineModel.state != OfflineModelState.DOWNLOADING) {
+                Button(
+                    onClick = onDownloadOfflineModel,
+                    colors = ButtonDefaults.buttonColors(containerColor = JarvisColors.NeuralViolet, contentColor = Color.White),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("DOWNLOAD OFFLINE AI BRAIN (1.5 GB • NO API KEY)", fontSize = 11.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
