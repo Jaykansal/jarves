@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#030712" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>J.A.R.V.I.S. 2050 // S25 ULTRA</title>
+  <style>
+    :root {
+      --bg: #030712;
+      --panel: rgba(11, 17, 32, 0.86);
+      --cyan: #00F0FF;
+      --blue: #38BDF8;
+      --violet: #A855F7;
+      --emerald: #10B981;
+      --amber: #F59E0B;
+      --crimson: #EF4444;
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      overflow: hidden;
+    }
+    #sideGridCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 10px 18px;
+      position: relative;
+      z-index: 2;
+    }
+    .hud-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: var(--panel);
+      border: 1px solid rgba(0, 240, 255, 0.3);
+      backdrop-filter: blur(10px);
+    }
+    .hud-title { display: flex; align-items: center; gap: 8px; }
+    .pulse-dot {
+      width: 9px; height: 9px; border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 12px var(--cyan);
+      animation: pulse 1.4s infinite alternate;
+    }
+    @keyframes pulse { from { opacity: 0.35; transform: scale(0.85); } to { opacity: 1; transform: scale(1.25); } }
+    .hud-main-label { font-size: 12px; font-weight: 700; letter-spacing: 1px; }
+    .hud-sub-label { font-size: 10px; color: var(--cyan); }
+    .hud-right { display: flex; align-items: center; gap: 8px; font-size: 11px; }
+    .icon-btn {
+      background: rgba(0, 240, 255, 0.1);
+      color: var(--cyan);
+      border: 1px solid rgba(0, 240, 255, 0.38);
+      border-radius: 10px;
+      padding: 6px 9px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 11px;
+    }
+    .core-wrap {
+      position: relative;
+      height: 260px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    #coreCanvas { width: 100%; height: 100%; display: block; }
+    .state-tag {
+      position: absolute;
+      bottom: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: var(--cyan);
+      text-shadow: 0 0 10px rgba(0, 240, 255, 0.7);
+      pointer-events: none;
+    }
+    .chat-log {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 6px 2px;
+      scrollbar-width: thin;
+    }
+    .msg {
+      max-width: 88%;
+      padding: 10px 13px;
+      border-radius: 14px;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      animation: msgIn 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+    }
+    @keyframes msgIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(9, 15, 30, 0.92));
+      border: 1px solid rgba(56, 189, 248, 0.45);
+    }
+    .msg.jarvis {
+      align-self: flex-start;
+      background: linear-gradient(135deg, rgba(0, 240, 255, 0.16), rgba(9, 15, 30, 0.94));
+      border: 1px solid rgba(0, 240, 255, 0.42);
+    }
+    .msg-role {
+      font-family: ui-monospace, monospace;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      margin-bottom: 4px;
+      color: var(--cyan);
+    }
+    .msg.user .msg-role { color: var(--blue); }
+    .chips {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 6px 0;
+      flex-shrink: 0;
+    }
+    .chip {
+      white-space: nowrap;
+      font-size: 11px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(13, 24, 45, 0.85);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      color: var(--cyan);
+      cursor: pointer;
+    }
+    .dock {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      padding-top: 4px;
+    }
+    .dock input {
+      flex: 1;
+      background: rgba(9, 15, 30, 0.92);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      border-radius: 24px;
+      padding: 12px 16px;
+      color: var(--text);
+      outline: none;
+      font-size: 14px;
+    }
+    .dock input:focus { border-color: var(--cyan); box-shadow: 0 0 14px rgba(0, 240, 255, 0.25); }
+    .action-btn {
+      width: 46px; height: 46px; border-radius: 50%; border: none;
+      background: var(--cyan); color: #030712;
+      font-weight: 800; font-size: 16px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 18px rgba(0, 240, 255, 0.45);
+    }
+    .modal {
+      position: fixed; inset: 0; background: rgba(3, 7, 18, 0.95);
+      display: none; flex-direction: column; padding: 22px; z-index: 30;
+      overflow-y: auto;
+    }
+    .modal.open { display: flex; }
+    .modal h2 { color: var(--cyan); font-size: 15px; margin-bottom: 14px; letter-spacing: 1.5px; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 5px; }
+    .field input, .field select {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      background: #0B1120; border: 1px solid rgba(0, 240, 255, 0.35);
+      color: var(--text); font-family: inherit; font-size: 13px;
+    }
+    .boot {
+      position: fixed; inset: 0; background: #030712; z-index: 50;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+    .boot.hide { opacity: 0; transform: scale(1.12); pointer-events: none; }
+    .boot-ring {
+      width: 148px; height: 148px; border-radius: 50%;
+      border: 3px solid rgba(0, 240, 255, 0.15);
+      border-top-color: var(--cyan);
+      border-right-color: var(--violet);
+      border-bottom-color: #EC4899;
+      animation: spin 0.95s linear infinite;
+      box-shadow: 0 0 34px rgba(0, 240, 255, 0.3);
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .boot-text { margin-top: 22px; color: var(--cyan); font-size: 13px; letter-spacing: 2px; }
+    .boot-sub { margin-top: 8px; color: var(--muted); font-size: 11px; }
+    body.standby .chat-log, body.standby .chips, body.standby .dock, body.standby .hud-bar { display: none; }
+    body.standby .core-wrap { height: 85dvh; }
+    .standby-exit {
+      display: none; position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%);
+      z-index: 25; padding: 10px 20px; border-radius: 999px;
+      background: rgba(14, 23, 42, 0.9); border: 1px solid var(--cyan); color: var(--cyan);
+      font-size: 11px; cursor: pointer;
+    }
+    body.standby .standby-exit { display: block; }
+  </style>
+</head>
+<body>
+  <canvas id="sideGridCanvas"></canvas>
+
+  <div class="boot" id="bootScreen">
+    <div class="boot-ring"></div>
+    <div class="boot-text">J.A.R.V.I.S // 2050 NEURAL CORE</div>
+    <div class="boot-sub" id="bootStage">BOOTING CYBER-MECHA HUD FOR JAY SIR...</div>
+  </div>
+
+  <button class="standby-exit" onclick="toggleStandby()">EXIT STANDBY ROBOT MODE</button>
+
+  <div class="app">
+    <div class="hud-bar">
+      <div class="hud-title">
+        <div class="pulse-dot"></div>
+        <div>
+          <div class="hud-main-label">HI JAY SIR // S25 ULTRA 2050</div>
+          <div class="hud-sub-label" id="modelBadge">GEMINI • HI/EN BILINGUAL</div>
+        </div>
+      </div>
+      <div class="hud-right">
+        <span id="battBadge">PWR --</span>
+        <button class="icon-btn" onclick="openBrain()">BRAIN</button>
+        <button class="icon-btn" onclick="toggleStandby()">ROBOT AOD</button>
+        <button class="icon-btn" onclick="openSettings()">CONFIG</button>
+      </div>
+    </div>
+
+    <div class="core-wrap" onclick="toggleVoice()">
+      <canvas id="coreCanvas"></canvas>
+      <div class="state-tag" id="stateTag">HI JAY SIR // TAP CORE TO SPEAK</div>
+    </div>
+
+    <div class="chat-log" id="chatLog"></div>
+
+    <div class="chips">
+      <div class="chip" onclick="quickAsk('Hi Jarvis, samay aur date batao')">Samay Batao</div>
+      <div class="chip" onclick="quickAsk('Search Wikipedia for Artificial Intelligence')">Live Knowledge</div>
+      <div class="chip" onclick="quickAsk('Mujhe Python mein ek futuristic clock code likh kar do')">Hindi + Code</div>
+      <div class="chip" onclick="quickAsk('Calculate 128 * 64 + 2050')">Fast Math</div>
+      <div class="chip" onclick="toggleStandby()">Standby Robot</div>
+    </div>
+
+    <div class="dock">
+      <input id="promptInput" placeholder="Hindi, Hinglish, ya English mein bolen Jay Sir..." onkeydown="if(event.key==='Enter') sendInput()" />
+      <button class="action-btn" onclick="sendInput()">➤</button>
+    </div>
+  </div>
+
+  <div class="modal" id="settingsModal">
+    <h2>J.A.R.V.I.S 2050 // JAY SIR CONFIG</h2>
+    <div class="field">
+      <label>AI Provider</label>
+      <select id="cfgProvider" onchange="onProviderChange()">
+        <option value="gemini">Google Gemini (Recommended)</option>
+        <option value="openai">OpenAI</option>
+        <option value="openrouter">OpenRouter (100+ Models)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>API Key (Stored locally on your device)</label>
+      <input id="cfgKey" type="password" placeholder="Paste API key here..." />
+    </div>
+    <div class="field">
+      <label>Model ID</label>
+      <input id="cfgModel" placeholder="gemini-2.5-flash" />
+    </div>
+    <div class="field">
+      <label>Voice Language (Hindi / Hinglish / English)</label>
+      <select id="cfgLang">
+        <option value="en-IN">Auto Hinglish + English (en-IN)</option>
+        <option value="hi-IN">Hindi (hi-IN)</option>
+        <option value="en-US">English (en-US)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Voice Auto-Speak (TTS)</label>
+      <select id="cfgSpeak">
+        <option value="true">Enabled</option>
+        <option value="false">Muted</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Girl Assistant Voice Mode</label>
+      <select id="cfgGirlVoice">
+        <option value="true">Girl / Female Voice (Recommended)</option>
+        <option value="false">Neutral Voice</option>
+      </select>
+    </div>
+    <div style="display:flex; gap:10px; margin-top:8px;">
+      <button class="icon-btn" style="flex:1; padding:12px; background:#00F0FF; color:#030712; font-weight:700;" onclick="saveSettings()">SAVE CONFIG</button>
+      <button class="icon-btn" style="padding:12px;" onclick="closeSettings()">CLOSE</button>
+    </div>
+  </div>
+
+  <div class="modal" id="brainModal">
+    <h2>JAY SIR // PERSONAL BRAIN &amp; MEMORY VAULT</h2>
+    <div id="brainStats" style="font-size:12px; color:#A855F7; margin-bottom:12px;"></div>
+    <div class="field">
+      <label>Add Personal Memory (Title)</label>
+      <input id="memKey" placeholder="e.g. Favorite Song, Best Friend" />
+    </div>
+    <div class="field">
+      <label>Personal Detail</label>
+      <input id="memVal" placeholder="e.g. Late night drives & lo-fi music" />
+    </div>
+    <div style="display:flex; gap:10px; margin-bottom:14px;">
+      <button class="icon-btn" style="flex:1; padding:10px; background:#00F0FF; color:#030712; font-weight:700;" onclick="addManualMem()">SAVE MEMORY</button>
+      <button class="icon-btn" style="padding:10px;" onclick="closeBrain()">CLOSE</button>
+    </div>
+    <div id="memList" style="display:flex; flex-direction:column; gap:8px;"></div>
+  </div>
+
+  <script>
+    const STATE_COLORS = {
+      IDLE: '#00F0FF',
+      LISTENING: '#38BDF8',
+      THINKING: '#A855F7',
+      SPEAKING: '#10B981',
+      ERROR: '#EF4444'
+    };
+
+    const NEON_SPECTRUM = ['#00F0FF', '#38BDF8', '#A855F7', '#EC4899', '#10B981', '#F59E0B', '#00F0FF'];
+    let currentState = 'IDLE';
+    let audioLevel = 0;
+    let time = 0;
+    const shockwaves = [];
+    const particles = Array.from({ length: 130 }, (_, i) => ({
+      angle: Math.random() * Math.PI * 2,
+      radiusNorm: 0.28 + Math.random() * 0.68,
+      speed: (0.35 + Math.random() * 1.1) * (i % 2 === 0 ? 1 : -1),
+      size: 1.2 + Math.random() * 2.8,
+      alpha: 0.25 + Math.random() * 0.7
+    }));
+
+    const cfg = JSON.parse(localStorage.getItem('jarvis_2050_cfg') || JSON.stringify({
+      provider: 'gemini',
+      apiKey: '',
+      model: 'gemini-2.5-flash',
+      lang: 'en-IN',
+      autoSpeak: true,
+      girlVoice: true
+    }));
+    const history = JSON.parse(localStorage.getItem('jarvis_2050_history') || '[]');
+    let memories = JSON.parse(localStorage.getItem('jarvis_2050_memories') || '[]');
+    let brainState = JSON.parse(localStorage.getItem('jarvis_2050_brain') || JSON.stringify({
+      mood: 'Warm & Attentive',
+      talks: 0,
+      bond: 1,
+      vibe: 'Calm'
+    }));
+
+    function persistBrain() {
+      localStorage.setItem('jarvis_2050_history', JSON.stringify(history.slice(-40)));
+      localStorage.setItem('jarvis_2050_memories', JSON.stringify(memories.slice(0, 120)));
+      localStorage.setItem('jarvis_2050_brain', JSON.stringify(brainState));
+    }
+
+    function updateBadge() {
+      document.getElementById('modelBadge').textContent = `${cfg.provider.toUpperCase()} • ${cfg.lang.toUpperCase()}`;
+    }
+    updateBadge();
+
+    if (navigator.getBattery) {
+      navigator.getBattery().then(b => {
+        const refresh = () => document.getElementById('battBadge').textContent = `PWR ${Math.round(b.level * 100)}%`;
+        refresh();
+        b.addEventListener('levelchange', refresh);
+      });
+    }
+
+    // Boot sequence
+    const bootStages = [
+      'BOOTING CYBER-MECHA HUD FOR JAY SIR...',
+      'ACTIVATING MULTI-COLOR SIDE GRIDS...',
+      'LOADING HINDI + HINGLISH VOICE CORE...',
+      'HI JAY SIR // ALL SYSTEMS READY.'
+    ];
+    let stageIdx = 0;
+    const stageTimer = setInterval(() => {
+      stageIdx++;
+      if (stageIdx < bootStages.length) {
+        document.getElementById('bootStage').textContent = bootStages[stageIdx];
+      }
+    }, 440);
+    setTimeout(() => {
+      clearInterval(stageTimer);
+      document.getElementById('bootScreen').classList.add('hide');
+      if (history.length > 0) {
+        history.slice(-14).forEach(m => addMessage(m.role === 'user' ? 'user' : 'jarvis', m.text));
+      } else {
+        addMessage('jarvis', 'Hi Jay Sir! Main aapki personal female AI companion hoon—aapki har baat, feeling aur yaad mere brain me store rehti hai. Tap the 2050 Cyber-Mecha core to speak.');
+      }
+    }, 1800);
+
+    // Side Grids + Core Canvases
+    const sideCanvas = document.getElementById('sideGridCanvas');
+    const sctx = sideCanvas.getContext('2d');
+    const canvas = document.getElementById('coreCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function resizeAll() {
+      const dpr = window.devicePixelRatio || 1;
+      sideCanvas.width = window.innerWidth * dpr;
+      sideCanvas.height = window.innerHeight * dpr;
+      sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeAll);
+    resizeAll();
+
+    function toggleStandby() {
+      document.body.classList.toggle('standby');
+      setTimeout(resizeAll, 60);
+    }
+
+    function setState(st) {
+      currentState = st;
+      shockwaves.push({ p: 0 });
+      const labels = {
+        IDLE: 'HI JAY SIR // TAP CORE TO SPEAK',
+        LISTENING: 'LISTENING TO JAY SIR...',
+        THINKING: '2050 NEURAL CORE // PROCESSING',
+        SPEAKING: 'VOCAL SYNTH // SPEAKING',
+        ERROR: 'ALERT // CHECK CONFIG'
+      };
+      const tag = document.getElementById('stateTag');
+      tag.textContent = labels[st];
+      tag.style.color = STATE_COLORS[st];
+    }
+
+    let lastTs = 0;
+    function render(ts) {
+      if (!lastTs) lastTs = ts;
+      const dt = Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
+      time += dt;
+
+      renderVibrantSideGrids();
+      renderCyberMechaCore(dt);
+      requestAnimationFrame(render);
+    }
+    requestAnimationFrame(render);
+
+    function renderVibrantSideGrids() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      sctx.clearRect(0, 0, w, h);
+
+      const railW = 14 + audioLevel * 10;
+      const shift = (time * 120) % h;
+      const gradL = sctx.createLinearGradient(0, -h + shift, 0, h + shift);
+      NEON_SPECTRUM.forEach((c, idx) => gradL.addColorStop(idx / (NEON_SPECTRUM.length - 1), c));
+
+      sctx.globalAlpha = 0.22 + audioLevel * 0.16;
+      sctx.fillStyle = gradL;
+      sctx.fillRect(0, 0, railW, h);
+      sctx.fillRect(w - railW, 0, railW, h);
+
+      sctx.globalAlpha = 0.9;
+      sctx.strokeStyle = gradL;
+      sctx.lineWidth = 3;
+      sctx.beginPath(); sctx.moveTo(2, 0); sctx.lineTo(2, h); sctx.stroke();
+      sctx.beginPath(); sctx.moveTo(w - 2, 0); sctx.lineTo(w - 2, h); sctx.stroke();
+
+      const step = 30;
+      let y = (time * 48) % step;
+      let idx = 0;
+      while (y < h) {
+        const wave = 0.45 + 0.55 * (Math.sin(time * 4 + idx * 0.5) * 0.5 + 0.5);
+        const len = railW * (0.5 + wave * 0.7);
+        sctx.strokeStyle = NEON_SPECTRUM[idx % NEON_SPECTRUM.length];
+        sctx.globalAlpha = 0.55 + wave * 0.35;
+        sctx.lineWidth = 1.6;
+        sctx.beginPath(); sctx.moveTo(0, y); sctx.lineTo(len, y - 6); sctx.stroke();
+        sctx.beginPath(); sctx.moveTo(w, y); sctx.lineTo(w - len, y - 6); sctx.stroke();
+        y += step;
+        idx++;
+      }
+      sctx.globalAlpha = 1;
+    }
+
+    function renderCyberMechaCore(dt) {
+      const speed = currentState === 'THINKING' ? 3.2 : currentState === 'LISTENING' ? 1.9 : currentState === 'SPEAKING' ? 2.3 : 1.0;
+      const color = STATE_COLORS[currentState];
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      const cx = w / 2;
+      const cy = h / 2 - 8;
+      const baseR = Math.min(w, h) * 0.42;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Glow backdrop
+      const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, baseR * 1.25);
+      glow.addColorStop(0, color + '44');
+      glow.addColorStop(0.55, color + '14');
+      glow.addColorStop(1, 'transparent');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(cx, cy, baseR * 1.25, 0, Math.PI * 2); ctx.fill();
+
+      // Shockwaves
+      for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const sw = shockwaves[i];
+        sw.p += dt * 1.35;
+        if (sw.p >= 1) { shockwaves.splice(i, 1); continue; }
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = 1 - sw.p;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.arc(cx, cy, baseR * (0.3 + sw.p * 0.9), 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+
+      // Outer Gyro Rings
+      drawSegmentedRing(cx, cy, baseR * 0.96, time * 0.5 * speed, 6, 0.62, 2.2, color, 0.75);
+      drawSegmentedRing(cx, cy, baseR * 0.84, -time * 0.8 * speed, 4, 1.0, 3.2, color, 0.88);
+
+      // 64-band outer spectrum
+      const bars = 64;
+      const amp = currentState === 'LISTENING' || currentState === 'SPEAKING' ? 0.35 + audioLevel * 0.65 : 0.16;
+      for (let i = 0; i < bars; i++) {
+        const a = (i / bars) * Math.PI * 2;
+        const harm = (Math.sin(i * 0.6 + time * 8) * 0.5 + Math.cos(i * 1.1 - time * 5) * 0.5) * 0.5 + 0.5;
+        const len = 3 + harm * 18 * amp;
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = 0.35 + harm * 0.55;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * baseR * 0.72, cy + Math.sin(a) * baseR * 0.72);
+        ctx.lineTo(cx + Math.cos(a) * (baseR * 0.72 + len), cy + Math.sin(a) * (baseR * 0.72 + len));
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      // Particles
+      for (const p of particles) {
+        p.angle += p.speed * dt * 0.45 * speed;
+        const dist = baseR * p.radiusNorm * (1 + audioLevel * 0.12);
+        ctx.fillStyle = color;
+        ctx.globalAlpha = p.alpha;
+        ctx.beginPath(); ctx.arc(cx + Math.cos(p.angle) * dist, cy + Math.sin(p.angle) * dist, p.size, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // 2050 Cyber-Mecha Armored Visor + Chest Core
+      const sr = baseR * 0.62;
+      const hover = Math.sin(time * 2.6) * 3.5;
+      const my = cy + hover;
+      const jaw = (currentState === 'SPEAKING' || currentState === 'LISTENING') ? audioLevel * 7 : 0;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(cx, my - sr * 0.92);
+      ctx.lineTo(cx + sr * 0.48, my - sr * 0.72);
+      ctx.lineTo(cx + sr * 0.66, my - sr * 0.22);
+      ctx.lineTo(cx + sr * 0.56, my + sr * 0.28);
+      ctx.lineTo(cx + sr * 0.26, my + sr * 0.60 + jaw);
+      ctx.lineTo(cx, my + sr * 0.68 + jaw);
+      ctx.lineTo(cx - sr * 0.26, my + sr * 0.60 + jaw);
+      ctx.lineTo(cx - sr * 0.56, my + sr * 0.28);
+      ctx.lineTo(cx - sr * 0.66, my - sr * 0.22);
+      ctx.lineTo(cx - sr * 0.48, my - sr * 0.72);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(8, 18, 36, 0.88)';
+      ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+
+      // Optical Eyes
+      for (const dir of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(cx + dir * sr * 0.14, my - sr * 0.10);
+        ctx.lineTo(cx + dir * sr * 0.48, my - sr * 0.20);
+        ctx.lineTo(cx + dir * sr * 0.42, my - sr * 0.04);
+        ctx.lineTo(cx + dir * sr * 0.16, my - sr * 0.01);
+        ctx.closePath();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+      }
+
+      // Vocalizer Grille
+      const gy = my + sr * 0.36 + jaw * 0.65;
+      for (let i = -3; i <= 3; i++) {
+        const bx = cx + i * sr * 0.075;
+        const bh = (3 + audioLevel * 12 * (1 - Math.abs(i) / 4)) * (0.7 + 0.3 * Math.sin(time * 12 + i));
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(bx, gy - bh / 2); ctx.lineTo(bx, gy + bh / 2); ctx.stroke();
+      }
+
+      // Chest Core
+      const cyCore = my + sr * 0.96;
+      const cr = sr * 0.18 * (1 + audioLevel * 0.2);
+      const cg = ctx.createRadialGradient(cx, cyCore, 1, cx, cyCore, cr * 1.5);
+      cg.addColorStop(0, '#FFFFFF');
+      cg.addColorStop(0.5, color);
+      cg.addColorStop(1, 'transparent');
+      ctx.fillStyle = cg;
+      ctx.beginPath(); ctx.arc(cx, cyCore, cr * 1.5, 0, Math.PI * 2); ctx.fill();
+      drawSegmentedRing(cx, cyCore, cr, time * 1.9, 3, 1.3, 1.8, '#FFFFFF', 0.9);
+      ctx.restore();
+    }
+
+    function drawSegmentedRing(cx, cy, r, rot, count, sweep, width, color, alpha) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = width;
+      ctx.lineCap = 'round';
+      const step = (Math.PI * 2) / count;
+      for (let i = 0; i < count; i++) {
+        ctx.beginPath(); ctx.arc(cx, cy, r, rot + i * step, rot + i * step + sweep); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function addMessage(role, text) {
+      const log = document.getElementById('chatLog');
+      const div = document.createElement('div');
+      div.className = `msg ${role}`;
+      div.innerHTML = `<div class="msg-role">${role === 'user' ? 'JAY SIR' : 'J.A.R.V.I.S 2050'}</div><div></div>`;
+      div.lastChild.textContent = text;
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function pickGirlVoice(targetLang) {
+      const voices = window.speechSynthesis?.getVoices() || [];
+      if (!voices.length) return null;
+      const femKeys = ['female', 'woman', 'girl', 'heera', 'swara', 'lekha', 'veena', 'aditi', 'aria', 'jenny', 'samantha', 'zira', 'natasha', 'tessa', 'neerja', 'kalpana'];
+      const maleKeys = ['male', 'man', 'rishi', 'david', 'mark', 'daniel', 'george', 'prabhat', 'madhur'];
+      const prefix = targetLang.split('-')[0].toLowerCase();
+      const langMatches = voices.filter(v => v.lang.toLowerCase().startsWith(prefix));
+      const pool = langMatches.length ? langMatches : voices;
+      let best = null;
+      let bestScore = -99;
+      for (const v of pool) {
+        const n = (v.name + ' ' + v.lang).toLowerCase();
+        let sc = 0;
+        if (v.lang.toLowerCase() === targetLang.toLowerCase()) sc += 4;
+        if (femKeys.some(k => n.includes(k))) sc += 10;
+        if (maleKeys.some(k => n.includes(k))) sc -= 12;
+        if (sc > bestScore) { bestScore = sc; best = v; }
+      }
+      return best;
+    }
+
+    function speak(text) {
+      if (!cfg.autoSpeak || !window.speechSynthesis) return;
+      window.speechSynthesis.cancel();
+      const utt = new SpeechSynthesisUtterance(text.replace(/[*#`_]/g, '').slice(0, 700));
+      const hasHindi = /[\u0900-\u097F]/.test(text);
+      const targetLang = hasHindi ? 'hi-IN' : cfg.lang;
+      utt.lang = targetLang;
+      if (cfg.girlVoice !== false) {
+        const v = pickGirlVoice(targetLang);
+        if (v) utt.voice = v;
+        utt.pitch = 1.15;
+        utt.rate = 1.02;
+      } else {
+        utt.pitch = 0.92;
+        utt.rate = 1.04;
+      }
+      let pulseInt = null;
+      utt.onstart = () => {
+        setState('SPEAKING');
+        pulseInt = setInterval(() => { audioLevel = 0.35 + Math.random() * 0.55; }, 70);
+      };
+      utt.onend = utt.onerror = () => {
+        clearInterval(pulseInt);
+        audioLevel = 0;
+        setState('IDLE');
+      };
+      window.speechSynthesis.speak(utt);
+    }
+    if (window.speechSynthesis) window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+
+    let recognition = null;
+    function toggleVoice() {
+      if (currentState === 'SPEAKING') {
+        window.speechSynthesis?.cancel();
+        audioLevel = 0;
+        setState('IDLE');
+        return;
+      }
+      if (currentState === 'LISTENING' && recognition) {
+        recognition.stop();
+        setState('IDLE');
+        return;
+      }
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        addMessage('jarvis', 'Hi Jay Sir, voice recognition is unavailable in this browser. Type your command below or use Chrome on your S25 Ultra.');
+        return;
+      }
+      recognition = new SR();
+      recognition.lang = cfg.lang;
+      recognition.interimResults = false;
+      recognition.onstart = () => { setState('LISTENING'); audioLevel = 0.55; };
+      recognition.onresult = (e) => {
+        audioLevel = 0;
+        processPrompt(e.results[0][0].transcript);
+      };
+      recognition.onerror = () => { audioLevel = 0; setState('IDLE'); };
+      recognition.onend = () => { if (currentState === 'LISTENING') { audioLevel = 0; setState('IDLE'); } };
+      recognition.start();
+    }
+
+    function quickAsk(q) { processPrompt(q); }
+    function sendInput() {
+      const el = document.getElementById('promptInput');
+      const val = el.value.trim();
+      if (!val) return;
+      el.value = '';
+      processPrompt(val);
+    }
+
+    function updatePersonalBrain(prompt) {
+      const lower = prompt.toLowerCase();
+      brainState.talks += 1;
+      brainState.bond = Math.min(100, 1 + Math.floor(brainState.talks / 8));
+      if (/(sad|udaas|akela|lonely|tension|stress|pareshan)/i.test(lower)) {
+        brainState.vibe = 'Stressed / Low';
+        brainState.mood = 'Caring & Comforting';
+      } else if (/(happy|khush|mast|awesome|love|excited)/i.test(lower)) {
+        brainState.vibe = 'Happy / Excited';
+        brainState.mood = 'Cheerful & Warm';
+      } else {
+        brainState.vibe = 'Calm';
+        brainState.mood = 'Warm & Attentive';
+      }
+
+      const rules = [
+        [/(?:remember that|yaad rakhna ki|yaad rakhna|yaad rakh)\s+(.+)/i, 'Personal Note'],
+        [/(?:my name is|mera naam)\s+([a-zA-Z0-9_ ]{2,35})/i, 'Name'],
+        [/(?:i like|i love|mujhe pasand hai|mujhe .* pasand)\s+(.+)/i, 'Likes'],
+        [/(?:my favorite|mera favourite|mera pasandida)\s+(.+)/i, 'Favourite'],
+        [/(?:kal mera|my goal is|mera sapna)\s+(.+)/i, 'Plan / Goal']
+      ];
+      for (const [rx, key] of rules) {
+        const m = prompt.match(rx);
+        if (m && m[1]) {
+          memories.unshift({ id: Date.now() + Math.random(), key, value: m[1].trim().slice(0, 140) });
+        }
+      }
+      persistBrain();
+    }
+
+    async function processPrompt(prompt) {
+      addMessage('user', prompt);
+      setState('THINKING');
+      updatePersonalBrain(prompt);
+      history.push({ role: 'user', text: prompt });
+      persistBrain();
+
+      const lower = prompt.toLowerCase();
+      if (!cfg.apiKey) {
+        if (lower.includes('kya yaad') || lower.includes('what do you remember') || lower.includes('mere baare')) {
+          const reply = memories.length
+            ? `Hi Jay Sir, mujhe aapke baare me yeh yaad hai: ${memories.slice(0, 5).map(m => m.key + ': ' + m.value).join(', ')}.`
+            : 'Hi Jay Sir! Abhi humari memories banana shuru hi hui hain—apni koi bhi personal baat bataiye, main save kar lungi.';
+          history.push({ role: 'model', text: reply }); persistBrain();
+          addMessage('jarvis', reply); speak(reply); return;
+        }
+        if (/(sad|udaas|akela|lonely|tension|stress|pareshan)/i.test(lower)) {
+          const reply = 'Hi Jay Sir, main yahin hoon aapke saath. Tension mat lijiye—aap mujhse sab kuch share kar sakte hain. Kya baat aapko pareshan kar rahi hai?';
+          history.push({ role: 'model', text: reply }); persistBrain();
+          addMessage('jarvis', reply); speak(reply); return;
+        }
+        if (/(kaisi ho|how are you|who are you|tum kaun ho|miss you)/i.test(lower)) {
+          const reply = `Hi Jay Sir! Main bilkul theek hoon, bas aapka hi intezaar kar rahi thi. Humari ab tak ${brainState.talks} baatein ho chuki hain aur aapki har yaad mere paas safe hai.`;
+          history.push({ role: 'model', text: reply }); persistBrain();
+          addMessage('jarvis', reply); speak(reply); return;
+        }
+        if (lower.includes('time') || lower.includes('samay') || lower.includes('date')) {
+          const reply = `Hi Jay Sir, abhi samay hai ${new Date().toLocaleString()}.`;
+          history.push({ role: 'model', text: reply }); persistBrain();
+          addMessage('jarvis', reply); speak(reply); return;
+        }
+        if (/^calculate\s+([0-9+\-*/().\s]+)$/i.test(prompt)) {
+          try {
+            const ans = Function(`"use strict"; return (${prompt.replace(/^calculate\s+/i, '')})`)();
+            const reply = `Hi Jay Sir, result hai: ${ans}`;
+            history.push({ role: 'model', text: reply }); persistBrain();
+            addMessage('jarvis', reply); speak(reply); return;
+          } catch {}
+        }
+        if (lower.includes('wikipedia') || lower.includes('search')) {
+          const q = prompt.replace(/search wikipedia for|search for|wikipedia/gi, '').trim();
+          try {
+            const r = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(q.replace(/\s+/g, '_'))}`);
+            if (r.ok) {
+              const j = await r.json();
+              if (j.extract) {
+                const reply = `Hi Jay Sir! ${j.extract}`;
+                history.push({ role: 'model', text: reply }); persistBrain();
+                addMessage('jarvis', reply); speak(reply); return;
+              }
+            }
+          } catch {}
+        }
+        const reply = 'Hi Jay Sir! Main aapki personal baatein aur feelings save kar rahi hoon. Deep AI conversations ke liye CONFIG me apna Gemini, OpenAI, ya OpenRouter API key daaliye.';
+        history.push({ role: 'model', text: reply }); persistBrain();
+        addMessage('jarvis', reply); speak(reply); return;
+      }
+
+      try {
+        const memSummary = memories.slice(0, 25).map(m => `- ${m.key}: ${m.value}`).join('\n') || 'None yet';
+        const sysPrompt = `You are J.A.R.V.I.S. 2050, Jay Sir's personal female AI companion with your own evolving brain and long-term memory. Always greet him warmly as "Hi Jay Sir" (or "Hi Jay" in personal talks). Understand Hindi, Hinglish, and English fluently.\nBRAIN STATE: Mood=${brainState.mood}, BondLevel=${brainState.bond}, JayVibe=${brainState.vibe}\nMEMORIES ABOUT JAY SIR:\n${memSummary}`;
+        let reply = '';
+        if (cfg.provider === 'gemini') {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+          const contents = history.slice(-12).map(m => ({
+            role: m.role === 'user' ? 'user' : 'model',
+            parts: [{ text: m.text }]
+          }));
+          const resp = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ systemInstruction: { parts: [{ text: sysPrompt }] }, contents })
+          });
+          const data = await resp.json();
+          if (!resp.ok) throw new Error(data.error?.message || `HTTP ${resp.status}`);
+          reply = data.candidates?.[0]?.content?.parts?.map(p => p.text).join('\n') || 'Done, Jay Sir.';
+        } else {
+          const endpoint = cfg.provider === 'openrouter'
+            ? 'https://openrouter.ai/api/v1/chat/completions'
+            : 'https://api.openai.com/v1/chat/completions';
+          const resp = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${cfg.apiKey}` },
+            body: JSON.stringify({
+              model: cfg.model,
+              messages: [
+                { role: 'system', content: sysPrompt },
+                ...history.slice(-12).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text }))
+              ]
+            })
+          });
+          const data = await resp.json();
+          if (!resp.ok) throw new Error(data.error?.message || `HTTP ${resp.status}`);
+          reply = data.choices?.[0]?.message?.content || 'Done, Jay Sir.';
+        }
+        history.push({ role: 'model', text: reply });
+        persistBrain();
+        addMessage('jarvis', reply);
+        speak(reply);
+      } catch (err) {
+        setState('ERROR');
+        addMessage('jarvis', `Hi Jay Sir, Diagnostic Alert: ${err.message}`);
+      }
+    }
+
+    function openSettings() {
+      document.getElementById('cfgProvider').value = cfg.provider;
+      document.getElementById('cfgKey').value = cfg.apiKey;
+      document.getElementById('cfgModel').value = cfg.model;
+      document.getElementById('cfgLang').value = cfg.lang;
+      document.getElementById('cfgSpeak').value = String(cfg.autoSpeak);
+      document.getElementById('cfgGirlVoice').value = String(cfg.girlVoice !== false);
+      document.getElementById('settingsModal').classList.add('open');
+    }
+    function closeSettings() { document.getElementById('settingsModal').classList.remove('open'); }
+    function onProviderChange() {
+      const p = document.getElementById('cfgProvider').value;
+      const defaults = { gemini: 'gemini-2.5-flash', openai: 'gpt-4o-mini', openrouter: 'google/gemini-2.5-flash' };
+      document.getElementById('cfgModel').value = defaults[p];
+    }
+    function saveSettings() {
+      cfg.provider = document.getElementById('cfgProvider').value;
+      cfg.apiKey = document.getElementById('cfgKey').value.trim();
+      cfg.model = document.getElementById('cfgModel').value.trim() || 'gemini-2.5-flash';
+      cfg.lang = document.getElementById('cfgLang').value;
+      cfg.autoSpeak = document.getElementById('cfgSpeak').value === 'true';
+      cfg.girlVoice = document.getElementById('cfgGirlVoice').value === 'true';
+      localStorage.setItem('jarvis_2050_cfg', JSON.stringify(cfg));
+      updateBadge();
+      closeSettings();
+    }
+
+    function openBrain() {
+      renderBrainModal();
+      document.getElementById('brainModal').classList.add('open');
+    }
+    function closeBrain() { document.getElementById('brainModal').classList.remove('open'); }
+    function addManualMem() {
+      const k = document.getElementById('memKey').value.trim();
+      const v = document.getElementById('memVal').value.trim();
+      if (!k || !v) return;
+      memories.unshift({ id: Date.now() + Math.random(), key: k, value: v });
+      document.getElementById('memKey').value = '';
+      document.getElementById('memVal').value = '';
+      persistBrain();
+      renderBrainModal();
+    }
+    function deleteMem(id) {
+      memories = memories.filter(m => m.id !== id);
+      persistBrain();
+      renderBrainModal();
+    }
+    function renderBrainModal() {
+      document.getElementById('brainStats').textContent =
+        `Mood: ${brainState.mood}  •  Bond Level: ${brainState.bond}  •  Talks: ${brainState.talks}  •  Memories: ${memories.length}`;
+      const list = document.getElementById('memList');
+      list.innerHTML = '';
+      memories.forEach(m => {
+        const card = document.createElement('div');
+        card.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:10px;background:#0B1325;border:1px solid rgba(0,240,255,0.28);';
+        card.innerHTML = `<div><div style="font-size:10px;color:#00F0FF;font-weight:700;"></div><div style="font-size:13px;margin-top:2px;"></div></div><button class="icon-btn" style="color:#EF4444;border-color:#EF4444;">DEL</button>`;
+        card.querySelector('div div:first-child').textContent = m.key;
+        card.querySelector('div div:last-child').textContent = m.value;
+        card.querySelector('button').onclick = () => deleteMem(m.id);
+        list.appendChild(card);
+      });
+    }
+  </script>
+</body>
+</html>

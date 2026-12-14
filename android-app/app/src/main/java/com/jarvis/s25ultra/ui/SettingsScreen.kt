@@ -1,0 +1,522 @@
+package com.jarvis.s25ultra.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AccessibilityNew
+import androidx.compose.material.icons.rounded.Assistant
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.jarvis.s25ultra.model.AiConfig
+import com.jarvis.s25ultra.model.AiProvider
+import com.jarvis.s25ultra.ui.theme.JarvisColors
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SettingsScreen(
+    currentConfig: AiConfig,
+    accessibilityActive: Boolean,
+    ownerVoiceEnrolled: Boolean,
+    isEnrollingVoice: Boolean,
+    onSwitchProvider: (AiProvider) -> AiConfig,
+    onSave: (AiConfig) -> Unit,
+    onEnrollVoice: () -> Unit,
+    onClearVoice: () -> Unit,
+    onOpenAccessibility: () -> Unit,
+    onOpenDefaultAssistant: () -> Unit,
+    onOpenOverlayPermission: () -> Unit,
+    onOpenBatteryUnrestricted: () -> Unit,
+    onLaunchStandbyRobot: () -> Unit,
+    onClearChat: () -> Unit,
+    onBack: () -> Unit
+) {
+    var draft by remember(currentConfig) { mutableStateOf(currentConfig) }
+    var showKey by remember { mutableStateOf(false) }
+
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = JarvisColors.ArcCyan,
+        unfocusedBorderColor = JarvisColors.PanelBorder,
+        focusedTextColor = JarvisColors.TextPrimary,
+        unfocusedTextColor = JarvisColors.TextPrimary,
+        focusedLabelColor = JarvisColors.ArcCyan,
+        unfocusedLabelColor = JarvisColors.TextSecondary,
+        cursorColor = JarvisColors.ArcCyan
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(JarvisColors.VoidBlack)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .verticalScroll(rememberScrollState())
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Back",
+                    tint = JarvisColors.ArcCyan
+                )
+            }
+            Text(
+                text = "NEURAL CORE CONFIGURATION",
+                color = JarvisColors.ArcCyan,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = 1.5.sp
+            )
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+        Text(
+            text = "AI PROVIDER",
+            color = JarvisColors.TextSecondary,
+            fontSize = 11.sp,
+            fontFamily = FontFamily.Monospace,
+            letterSpacing = 1.2.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            AiProvider.entries.forEach { provider ->
+                val selected = draft.provider == provider
+                Text(
+                    text = provider.displayName,
+                    color = if (selected) JarvisColors.VoidBlack else JarvisColors.ArcCyan,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (selected) JarvisColors.ArcCyan else Color(0xFF0E172A))
+                        .border(1.dp, JarvisColors.ArcCyan.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                        .clickable {
+                            draft = onSwitchProvider(provider).copy(
+                                customPersona = draft.customPersona,
+                                autoSpeak = draft.autoSpeak,
+                                continuousListening = draft.continuousListening
+                            )
+                        }
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = draft.provider.hint,
+            color = JarvisColors.TextSecondary,
+            fontSize = 12.sp
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+        OutlinedTextField(
+            value = draft.apiKey,
+            onValueChange = { draft = draft.copy(apiKey = it) },
+            label = { Text("API Key (${draft.provider.displayName})") },
+            singleLine = true,
+            visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = {
+                IconButton(onClick = { showKey = !showKey }) {
+                    Icon(
+                        imageVector = if (showKey) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                        contentDescription = "Toggle key",
+                        tint = JarvisColors.ArcCyan
+                    )
+                }
+            },
+            colors = fieldColors,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+        OutlinedTextField(
+            value = draft.model,
+            onValueChange = { draft = draft.copy(model = it) },
+            label = { Text("Model ID") },
+            singleLine = true,
+            colors = fieldColors,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+        OutlinedTextField(
+            value = draft.baseUrl,
+            onValueChange = { draft = draft.copy(baseUrl = it) },
+            label = { Text("Endpoint Base URL") },
+            singleLine = true,
+            colors = fieldColors,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+        OutlinedTextField(
+            value = draft.customPersona,
+            onValueChange = { draft = draft.copy(customPersona = it) },
+            label = { Text("System Persona / Behavior Instructions") },
+            minLines = 4,
+            maxLines = 7,
+            colors = fieldColors,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(JarvisColors.PanelDark)
+                .border(1.dp, JarvisColors.PanelBorder, RoundedCornerShape(14.dp))
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Auto-Speak Replies", color = JarvisColors.TextPrimary, fontWeight = FontWeight.Medium)
+                Text("Read J.A.R.V.I.S. responses aloud via TTS", color = JarvisColors.TextSecondary, fontSize = 12.sp)
+            }
+            Switch(
+                checked = draft.autoSpeak,
+                onCheckedChange = { draft = draft.copy(autoSpeak = it) },
+                colors = SwitchDefaults.colors(checkedThumbColor = JarvisColors.VoidBlack, checkedTrackColor = JarvisColors.ArcCyan)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(JarvisColors.PanelDark)
+                .border(1.dp, JarvisColors.PanelBorder, RoundedCornerShape(14.dp))
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Girl Assistant Voice Mode", color = JarvisColors.TextPrimary, fontWeight = FontWeight.Medium)
+                    Text("Selects female Hindi/English voice with warm feminine pitch", color = JarvisColors.TextSecondary, fontSize = 12.sp)
+                }
+                Switch(
+                    checked = draft.femaleVoiceEnabled,
+                    onCheckedChange = {
+                        draft = draft.copy(
+                            femaleVoiceEnabled = it,
+                            voicePitch = if (it) 1.14f else 0.92f
+                        )
+                    },
+                    colors = SwitchDefaults.colors(checkedThumbColor = JarvisColors.VoidBlack, checkedTrackColor = JarvisColors.ArcCyan)
+                )
+            }
+            if (draft.femaleVoiceEnabled) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Voice Tone Pitch: ${"%.2f".format(draft.voicePitch)}x",
+                    color = JarvisColors.ArcCyan,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+                Slider(
+                    value = draft.voicePitch,
+                    onValueChange = { draft = draft.copy(voicePitch = it) },
+                    valueRange = 0.95f..1.40f,
+                    colors = SliderDefaults.colors(thumbColor = JarvisColors.ArcCyan, activeTrackColor = JarvisColors.ArcCyan)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(JarvisColors.PanelDark)
+                .border(1.dp, JarvisColors.PanelBorder, RoundedCornerShape(14.dp))
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Hands-Free Conversation Loop", color = JarvisColors.TextPrimary, fontWeight = FontWeight.Medium)
+                Text("Re-open microphone after J.A.R.V.I.S. finishes speaking", color = JarvisColors.TextSecondary, fontSize = 12.sp)
+            }
+            Switch(
+                checked = draft.continuousListening,
+                onCheckedChange = { draft = draft.copy(continuousListening = it) },
+                colors = SwitchDefaults.colors(checkedThumbColor = JarvisColors.VoidBlack, checkedTrackColor = JarvisColors.ArcCyan)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = "SPEECH LANGUAGE (HINDI / HINGLISH / ENGLISH)",
+            color = JarvisColors.TextSecondary,
+            fontSize = 11.sp,
+            fontFamily = FontFamily.Monospace,
+            letterSpacing = 1.2.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        val locales = listOf(
+            "en-IN" to "Auto Hinglish + EN",
+            "hi-IN" to "Hindi (हिंदी)",
+            "en-US" to "English (US)"
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            locales.forEach { (tag, label) ->
+                val selected = draft.speechLocale == tag
+                Text(
+                    text = label,
+                    color = if (selected) JarvisColors.VoidBlack else JarvisColors.ArcCyan,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (selected) JarvisColors.ArcCyan else Color(0xFF0E172A))
+                        .border(1.dp, JarvisColors.ArcCyan.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                        .clickable { draft = draft.copy(speechLocale = tag) }
+                        .padding(horizontal = 10.dp, vertical = 7.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(JarvisColors.PanelDark)
+                .border(1.dp, JarvisColors.PanelBorder, RoundedCornerShape(14.dp))
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Always-On Wake Word ('Jarvis')", color = JarvisColors.TextPrimary, fontWeight = FontWeight.Medium)
+                Text("Listen in background even while using other apps or screen locked", color = JarvisColors.TextSecondary, fontSize = 12.sp)
+            }
+            Switch(
+                checked = draft.alwaysOnWakeWord,
+                onCheckedChange = { draft = draft.copy(alwaysOnWakeWord = it) },
+                colors = SwitchDefaults.colors(checkedThumbColor = JarvisColors.VoidBlack, checkedTrackColor = JarvisColors.ArcCyan)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(JarvisColors.PanelDark)
+                .border(1.dp, JarvisColors.PanelBorder, RoundedCornerShape(14.dp))
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Vibrant Multi-Color Side Grids", color = JarvisColors.TextPrimary, fontWeight = FontWeight.Medium)
+                Text("Neon spectrum grids along both S25 Ultra curved edges", color = JarvisColors.TextSecondary, fontSize = 12.sp)
+            }
+            Switch(
+                checked = draft.vibrantSideGridsEnabled,
+                onCheckedChange = { draft = draft.copy(vibrantSideGridsEnabled = it) },
+                colors = SwitchDefaults.colors(checkedThumbColor = JarvisColors.VoidBlack, checkedTrackColor = JarvisColors.ArcCyan)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(JarvisColors.PanelDark)
+                .border(1.dp, JarvisColors.PanelBorder, RoundedCornerShape(14.dp))
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Jay Sir Owner Voice Lock", color = JarvisColors.TextPrimary, fontWeight = FontWeight.Medium)
+                Text(
+                    if (ownerVoiceEnrolled) "Voice signature enrolled • Prioritizes Jay Sir"
+                    else "Enroll your voice print below to personalize command lock",
+                    color = JarvisColors.TextSecondary,
+                    fontSize = 12.sp
+                )
+            }
+            Switch(
+                checked = draft.ownerVoiceLockEnabled,
+                onCheckedChange = { draft = draft.copy(ownerVoiceLockEnabled = it) },
+                colors = SwitchDefaults.colors(checkedThumbColor = JarvisColors.VoidBlack, checkedTrackColor = JarvisColors.ArcCyan)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = onEnrollVoice,
+                enabled = !isEnrollingVoice,
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(Icons.Rounded.RecordVoiceOver, contentDescription = null, tint = JarvisColors.ArcCyan)
+                Spacer(modifier = Modifier.padding(3.dp))
+                Text(
+                    text = if (isEnrollingVoice) "Listening..." else if (ownerVoiceEnrolled) "Re-Enroll Voice" else "Enroll Jay Voice",
+                    color = JarvisColors.ArcCyan,
+                    fontSize = 12.sp
+                )
+            }
+            if (ownerVoiceEnrolled) {
+                OutlinedButton(onClick = onClearVoice) {
+                    Text("Reset", color = JarvisColors.CrimsonAlert, fontSize = 12.sp)
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(
+            onClick = {
+                onSave(draft)
+                onBack()
+            },
+            colors = ButtonDefaults.buttonColors(containerColor = JarvisColors.ArcCyan, contentColor = JarvisColors.VoidBlack),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("SAVE & APPLY CONFIGURATION", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+        Text(
+            text = "GALAXY S25 ULTRA SYSTEM INTEGRATION",
+            color = JarvisColors.TextSecondary,
+            fontSize = 11.sp,
+            fontFamily = FontFamily.Monospace,
+            letterSpacing = 1.2.sp
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+
+        OutlinedButton(
+            onClick = onOpenAccessibility,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(Icons.Rounded.AccessibilityNew, contentDescription = null, tint = JarvisColors.ArcCyan)
+            Spacer(modifier = Modifier.padding(4.dp))
+            Text(
+                text = if (accessibilityActive) "Device Control Service: ACTIVE" else "Enable Device Control Accessibility",
+                color = if (accessibilityActive) JarvisColors.EmeraldSpeak else JarvisColors.ArcCyan
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = onOpenDefaultAssistant,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(Icons.Rounded.Assistant, contentDescription = null, tint = JarvisColors.PlasmaBlue)
+            Spacer(modifier = Modifier.padding(4.dp))
+            Text("Set as Default Digital Assistant (Side Button)", color = JarvisColors.PlasmaBlue)
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = onOpenOverlayPermission,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(Icons.Rounded.Layers, contentDescription = null, tint = JarvisColors.NeuralViolet)
+            Spacer(modifier = Modifier.padding(4.dp))
+            Text("Enable Side Grids Over Other Apps (Overlay)", color = JarvisColors.NeuralViolet)
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = onOpenBatteryUnrestricted,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(Icons.Rounded.BatteryChargingFull, contentDescription = null, tint = JarvisColors.EmeraldSpeak)
+            Spacer(modifier = Modifier.padding(4.dp))
+            Text("Set Battery Unrestricted (Screen-Off Wake)", color = JarvisColors.EmeraldSpeak)
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = onLaunchStandbyRobot,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(Icons.Rounded.Lock, contentDescription = null, tint = JarvisColors.AmberExec)
+            Spacer(modifier = Modifier.padding(4.dp))
+            Text("Preview Lock-Screen 2050 Robot Standby HUD", color = JarvisColors.AmberExec)
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = onClearChat,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(Icons.Rounded.DeleteSweep, contentDescription = null, tint = JarvisColors.CrimsonAlert)
+            Spacer(modifier = Modifier.padding(4.dp))
+            Text("Clear Conversation Log", color = JarvisColors.CrimsonAlert)
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+    }
+}

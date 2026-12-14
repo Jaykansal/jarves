@@ -1,0 +1,217 @@
+package com.jarvis.s25ultra.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.jarvis.s25ultra.model.BrainState
+import com.jarvis.s25ultra.model.MemoryCategory
+import com.jarvis.s25ultra.model.MemoryEntry
+import com.jarvis.s25ultra.ui.theme.JarvisColors
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun BrainMemoryScreen(
+    brainState: BrainState,
+    memories: List<MemoryEntry>,
+    onAddMemory: (String, String, MemoryCategory) -> Unit,
+    onDeleteMemory: (String) -> Unit,
+    onBack: () -> Unit
+) {
+    var newKey by remember { mutableStateOf("") }
+    var newValue by remember { mutableStateOf("") }
+    var selectedCat by remember { mutableStateOf(MemoryCategory.PERSONAL) }
+
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = JarvisColors.ArcCyan,
+        unfocusedBorderColor = JarvisColors.PanelBorder,
+        focusedTextColor = JarvisColors.TextPrimary,
+        unfocusedTextColor = JarvisColors.TextPrimary,
+        focusedLabelColor = JarvisColors.ArcCyan,
+        unfocusedLabelColor = JarvisColors.TextSecondary,
+        cursorColor = JarvisColors.ArcCyan
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(JarvisColors.VoidBlack)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = JarvisColors.ArcCyan)
+            }
+            Icon(Icons.Rounded.Psychology, contentDescription = null, tint = JarvisColors.NeuralViolet)
+            Spacer(modifier = Modifier.padding(4.dp))
+            Text(
+                text = "PERSONAL BRAIN & MEMORY VAULT",
+                color = JarvisColors.ArcCyan,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = 1.2.sp
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(JarvisColors.PanelDark)
+                .border(1.dp, JarvisColors.NeuralViolet.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                .padding(14.dp)
+        ) {
+            Text(
+                text = "JAY SIR COMPANION CORE • BOND LEVEL ${brainState.bondLevel}",
+                color = JarvisColors.NeuralViolet,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text("Her Mood: ${brainState.currentMood}", color = JarvisColors.TextPrimary, fontSize = 13.sp)
+            Text("Jay Sir's Vibe: ${brainState.jayCurrentVibe}", color = JarvisColors.ArcCyan, fontSize = 12.sp)
+            Text(
+                "Personal Talks: ${brainState.totalInteractions}  •  Memories Stored: ${memories.size}",
+                color = JarvisColors.TextSecondary,
+                fontSize = 11.sp,
+                fontFamily = FontFamily.Monospace
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        OutlinedTextField(
+            value = newKey,
+            onValueChange = { newKey = it },
+            label = { Text("Memory Title (e.g. Favorite Coffee, Best Friend)") },
+            singleLine = true,
+            colors = fieldColors,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedTextField(
+            value = newValue,
+            onValueChange = { newValue = it },
+            label = { Text("Personal Detail for J.A.R.V.I.S. to Remember") },
+            colors = fieldColors,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            MemoryCategory.entries.forEach { cat ->
+                val active = selectedCat == cat
+                Text(
+                    text = cat.label,
+                    color = if (active) JarvisColors.VoidBlack else JarvisColors.ArcCyan,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (active) JarvisColors.ArcCyan else Color(0xFF0E172A))
+                        .border(1.dp, JarvisColors.ArcCyan.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+                        .clickable { selectedCat = cat }
+                        .padding(horizontal = 9.dp, vertical = 5.dp)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = {
+                if (newKey.isNotBlank() && newValue.isNotBlank()) {
+                    onAddMemory(newKey, newValue, selectedCat)
+                    newKey = ""
+                    newValue = ""
+                }
+            },
+            colors = ButtonDefaults.buttonColors(containerColor = JarvisColors.ArcCyan, contentColor = JarvisColors.VoidBlack),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(Icons.Rounded.Add, contentDescription = null)
+            Spacer(modifier = Modifier.padding(3.dp))
+            Text("SAVE TO PERSONAL MEMORY", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = "STORED MEMORIES (${memories.size})",
+            color = JarvisColors.TextSecondary,
+            fontSize = 11.sp,
+            fontFamily = FontFamily.Monospace
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+
+        LazyColumn(modifier = Modifier.weight(1f)) {
+            items(memories, key = { it.id }) { item ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFF0B1325))
+                        .border(1.dp, JarvisColors.PanelBorder, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "${item.category.label.uppercase()} • ${item.key}",
+                            color = JarvisColors.ArcCyan,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace
+                        )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(text = item.value, color = JarvisColors.TextPrimary, fontSize = 13.sp)
+                    }
+                    IconButton(onClick = { onDeleteMemory(item.id) }, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = JarvisColors.CrimsonAlert)
+                    }
+                }
+            }
+        }
+    }
+}

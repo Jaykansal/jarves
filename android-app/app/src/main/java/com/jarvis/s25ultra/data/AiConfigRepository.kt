@@ -1,0 +1,243 @@
+package com.jarvis.s25ultra.data
+
+import android.content.Context
+import com.jarvis.s25ultra.model.AiConfig
+import com.jarvis.s25ultra.model.AiProvider
+import com.jarvis.s25ultra.model.BrainState
+import com.jarvis.s25ultra.model.ChatMessage
+import com.jarvis.s25ultra.model.MemoryCategory
+import com.jarvis.s25ultra.model.MemoryEntry
+import com.jarvis.s25ultra.model.MessageRole
+import org.json.JSONArray
+import org.json.JSONObject
+
+class AiConfigRepository(context: Context) {
+    private val prefs = context.getSharedPreferences("jarvis_s25_prefs", Context.MODE_PRIVATE)
+
+    fun loadConfig(): AiConfig {
+        val providerName = prefs.getString("provider", AiProvider.GEMINI.name) ?: AiProvider.GEMINI.name
+        val provider = runCatching { AiProvider.valueOf(providerName) }.getOrDefault(AiProvider.GEMINI)
+        return AiConfig(
+            provider = provider,
+            apiKey = prefs.getString("api_key_${provider.name}", "") ?: "",
+            model = prefs.getString("model_${provider.name}", provider.defaultModel) ?: provider.defaultModel,
+            baseUrl = prefs.getString("base_url_${provider.name}", provider.defaultBaseUrl) ?: provider.defaultBaseUrl,
+            customPersona = prefs.getString("persona", AiConfig.DEFAULT_JARVIS_PERSONA)
+                ?: AiConfig.DEFAULT_JARVIS_PERSONA,
+            autoSpeak = prefs.getBoolean("auto_speak", true),
+            continuousListening = prefs.getBoolean("continuous_listening", false),
+            speechLocale = prefs.getString("speech_locale", "en-IN") ?: "en-IN",
+            alwaysOnWakeWord = prefs.getBoolean("always_on_wake", false),
+            ownerVoiceLockEnabled = prefs.getBoolean("owner_voice_lock", false),
+            vibrantSideGridsEnabled = prefs.getBoolean("vibrant_side_grids", true),
+            wakeWordPhrase = prefs.getString("wake_word_phrase", "jarvis") ?: "jarvis",
+            femaleVoiceEnabled = prefs.getBoolean("female_voice_enabled", true),
+            voicePitch = prefs.getFloat("voice_pitch", 1.14f),
+            voiceSpeed = prefs.getFloat("voice_speed", 1.02f)
+        )
+    }
+
+    fun loadProviderDefaults(provider: AiProvider): AiConfig {
+        val current = loadConfig()
+        return current.copy(
+            provider = provider,
+            apiKey = prefs.getString("api_key_${provider.name}", "") ?: "",
+            model = prefs.getString("model_${provider.name}", provider.defaultModel) ?: provider.defaultModel,
+            baseUrl = prefs.getString("base_url_${provider.name}", provider.defaultBaseUrl) ?: provider.defaultBaseUrl
+        )
+    }
+
+    fun saveConfig(config: AiConfig) {
+        prefs.edit()
+            .putString("provider", config.provider.name)
+            .putString("api_key_${config.provider.name}", config.apiKey.trim())
+            .putString("model_${config.provider.name}", config.model.trim().ifEmpty { config.provider.defaultModel })
+            .putString("base_url_${config.provider.name}", config.baseUrl.trim().ifEmpty { config.provider.defaultBaseUrl })
+            .putString("persona", config.customPersona.trim().ifEmpty { AiConfig.DEFAULT_JARVIS_PERSONA })
+            .putBoolean("auto_speak", config.autoSpeak)
+            .putBoolean("continuous_listening", config.continuousListening)
+            .putString("speech_locale", config.speechLocale)
+            .putBoolean("always_on_wake", config.alwaysOnWakeWord)
+            .putBoolean("owner_voice_lock", config.ownerVoiceLockEnabled)
+            .putBoolean("vibrant_side_grids", config.vibrantSideGridsEnabled)
+            .putString("wake_word_phrase", config.wakeWordPhrase.trim().lowercase().ifEmpty { "jarvis" })
+            .putBoolean("female_voice_enabled", config.femaleVoiceEnabled)
+            .putFloat("voice_pitch", config.voicePitch.coerceIn(0.75f, 1.5f))
+            .putFloat("voice_speed", config.voiceSpeed.coerceIn(0.75f, 1.4f))
+            .apply()
+    }
+
+    fun saveOwnerVoiceProfile(features: FloatArray) {
+        val serialized = features.joinToString(",")
+        prefs.edit().putString("owner_voice_profile", serialized).apply()
+    }
+
+    fun loadOwnerVoiceProfile(): FloatArray? {
+        val raw = prefs.getString("owner_voice_profile", null) ?: return null
+        val parts = raw.split(",").mapNotNull { it.toFloatOrNull() }
+        return if (parts.isEmpty()) null else parts.toFloatArray()
+    }
+
+    fun clearOwnerVoiceProfile() {
+        prefs.edit().remove("owner_voice_profile").apply()
+    }
+
+    fun saveMemoryFact(
+        key: String,
+        value: String,
+        category: MemoryCategory = MemoryCategory.PERSONAL,
+        importance: Int = 3
+    ) {
+        val entries = loadMemoryEntries().toMutableList()
+        val cleanKey = key.trim()
+        val cleanVal = value.trim()
+        if (cleanKey.isEmpty() || cleanVal.isEmpty()) return
+
+        val existingIdx = entries.indexOfFirst { it.key.equals(cleanKey, ignoreCase = true) }
+        val entry = MemoryEntry(
+            id = if (existingIdx >= 0) entries[existingIdx].id else java.util.UUID.randomUUID().toString(),
+            key = cleanKey,
+            value = cleanVal,
+            category = category,
+            importance = importance.coerceIn(1, 5),
+            timestampMillis = System.currentTimeMillis()
+        )
+        if (existingIdx >= 0) entries[existingIdx] = entry else entries.add(0, entry)
+        saveMemoryEntries(entries.take(150))
+    }
+
+    fun deleteMemoryEntry(id: String) {
+        val updated = loadMemoryEntries().filterNot { it.id == id }
+        saveMemoryEntries(updated)
+    }
+
+    fun loadMemoryEntries(): List<MemoryEntry> {
+        val rawArr = prefs.getString("jarvis_memory_entries_v2", null)
+        if (!rawArr.isNullOrBlank()) {
+            return runCatching {
+                val arr = JSONArray(rawArr)
+                buildList {
+                    for (i in 0 until arr.length()) {
+                        val o = arr.getJSONObject(i)
+                        add(
+                            MemoryEntry(
+                                id = o.optString("id"),
+                                key = o.optString("key"),
+                                value = o.optString("value"),
+                                category = runCatching {
+                                    MemoryCategory.valueOf(o.optString("category", "PERSONAL"))
+                                }.getOrDefault(MemoryCategory.PERSONAL),
+                                importance = o.optInt("importance", 3),
+                                timestampMillis = o.optLong("timestamp", System.currentTimeMillis())
+                            )
+                        )
+                    }
+                }
+            }.getOrDefault(emptyList())
+        }
+
+        // Migrate legacy key-value memory if present
+        val legacy = loadMemoryJson()
+        val migrated = mutableListOf<MemoryEntry>()
+        val keys = legacy.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            migrated.add(MemoryEntry(key = k, value = legacy.optString(k)))
+        }
+        if (migrated.isNotEmpty()) saveMemoryEntries(migrated)
+        return migrated
+    }
+
+    private fun saveMemoryEntries(entries: List<MemoryEntry>) {
+        val arr = JSONArray()
+        entries.forEach { e ->
+            arr.put(
+                JSONObject()
+                    .put("id", e.id)
+                    .put("key", e.key)
+                    .put("value", e.value)
+                    .put("category", e.category.name)
+                    .put("importance", e.importance)
+                    .put("timestamp", e.timestampMillis)
+            )
+        }
+        prefs.edit().putString("jarvis_memory_entries_v2", arr.toString()).apply()
+    }
+
+    fun getMemorySummary(limit: Int = 35): String {
+        val entries = loadMemoryEntries()
+        if (entries.isEmpty()) return "No saved personal memories yet."
+        return entries
+            .sortedWith(compareByDescending<MemoryEntry> { it.importance }.thenByDescending { it.timestampMillis })
+            .take(limit)
+            .joinToString("\n") { "- [${it.category.label}] ${it.key}: ${it.value}" }
+    }
+
+    fun saveConversationHistory(messages: List<ChatMessage>) {
+        val arr = JSONArray()
+        messages.takeLast(60).forEach { msg ->
+            arr.put(
+                JSONObject()
+                    .put("id", msg.id)
+                    .put("role", msg.role.name)
+                    .put("text", msg.text)
+                    .put("timestamp", msg.timestampMillis)
+            )
+        }
+        prefs.edit().putString("jarvis_chat_history_v1", arr.toString()).apply()
+    }
+
+    fun loadConversationHistory(): List<ChatMessage> {
+        val raw = prefs.getString("jarvis_chat_history_v1", null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    add(
+                        ChatMessage(
+                            id = o.optString("id"),
+                            role = runCatching { MessageRole.valueOf(o.optString("role")) }
+                                .getOrDefault(MessageRole.JARVIS),
+                            text = o.optString("text"),
+                            timestampMillis = o.optLong("timestamp", System.currentTimeMillis())
+                        )
+                    )
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun clearConversationHistory() {
+        prefs.edit().remove("jarvis_chat_history_v1").apply()
+    }
+
+    fun loadBrainState(): BrainState {
+        val raw = prefs.getString("jarvis_brain_state", null) ?: return BrainState()
+        return runCatching {
+            val o = JSONObject(raw)
+            BrainState(
+                currentMood = o.optString("currentMood", "Warm & Attentive"),
+                bondLevel = o.optInt("bondLevel", 1),
+                totalInteractions = o.optInt("totalInteractions", 0),
+                lastTopic = o.optString("lastTopic", "Getting to know Jay Sir"),
+                jayCurrentVibe = o.optString("jayCurrentVibe", "Neutral")
+            )
+        }.getOrDefault(BrainState())
+    }
+
+    fun saveBrainState(state: BrainState) {
+        val o = JSONObject()
+            .put("currentMood", state.currentMood)
+            .put("bondLevel", state.bondLevel)
+            .put("totalInteractions", state.totalInteractions)
+            .put("lastTopic", state.lastTopic)
+            .put("jayCurrentVibe", state.jayCurrentVibe)
+        prefs.edit().putString("jarvis_brain_state", o.toString()).apply()
+    }
+
+    private fun loadMemoryJson(): JSONObject {
+        val raw = prefs.getString("jarvis_memory_json", "{}") ?: "{}"
+        return runCatching { JSONObject(raw) }.getOrDefault(JSONObject())
+    }
+}
