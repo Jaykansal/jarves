@@ -100,7 +100,7 @@ class LockScreenJarvisActivity : ComponentActivity() {
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                text = "HI JAY SIR // LOCK-SCREEN STANDBY CORE",
+                                text = "HI JAY // E.N.I.D. STANDBY CORE",
                                 color = JarvisColors.ArcCyan,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,

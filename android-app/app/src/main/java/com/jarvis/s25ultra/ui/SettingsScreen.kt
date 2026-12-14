@@ -22,9 +22,12 @@ import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.Assistant
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
@@ -75,6 +78,7 @@ fun SettingsScreen(
     onDeleteOfflineModel: () -> Unit,
     onEnrollVoice: () -> Unit,
     onClearVoice: () -> Unit,
+    onOpenAppInfo: () -> Unit,
     onOpenAccessibility: () -> Unit,
     onOpenDefaultAssistant: () -> Unit,
     onOpenOverlayPermission: () -> Unit,
@@ -85,6 +89,7 @@ fun SettingsScreen(
 ) {
     var draft by remember(currentConfig) { mutableStateOf(currentConfig) }
     var showKey by remember { mutableStateOf(false) }
+    var showCloudOptions by remember { mutableStateOf(currentConfig.provider != AiProvider.INDEPENDENT) }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = JarvisColors.ArcCyan,
@@ -100,7 +105,7 @@ fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(JarvisColors.VoidBlack)
-            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
             .verticalScroll(rememberScrollState())
     ) {
         Row(
@@ -115,182 +120,67 @@ fun SettingsScreen(
                 )
             }
             Text(
-                text = "NEURAL CORE CONFIGURATION",
+                text = "E.N.I.D. CONTROL CENTER",
                 color = JarvisColors.ArcCyan,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = FontFamily.Monospace,
-                letterSpacing = 1.5.sp
+                letterSpacing = 1.4.sp
             )
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-        Text(
-            text = "AI PROVIDER",
-            color = JarvisColors.TextSecondary,
-            fontSize = 11.sp,
-            fontFamily = FontFamily.Monospace,
-            letterSpacing = 1.2.sp
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            AiProvider.entries.forEach { provider ->
-                val selected = draft.provider == provider
-                Text(
-                    text = provider.displayName,
-                    color = if (selected) JarvisColors.VoidBlack else JarvisColors.ArcCyan,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFamily = FontFamily.Monospace,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (selected) JarvisColors.ArcCyan else Color(0xFF0E172A))
-                        .border(1.dp, JarvisColors.ArcCyan.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-                        .clickable {
-                            draft = onSwitchProvider(provider).copy(
-                                customPersona = draft.customPersona,
-                                autoSpeak = draft.autoSpeak,
-                                continuousListening = draft.continuousListening
-                            )
-                        }
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                )
-            }
         }
 
         Spacer(modifier = Modifier.height(10.dp))
-        Text(
-            text = draft.provider.hint,
-            color = JarvisColors.TextSecondary,
-            fontSize = 12.sp
-        )
 
-        Spacer(modifier = Modifier.height(14.dp))
-        if (draft.provider == AiProvider.INDEPENDENT) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(JarvisColors.PanelDark)
-                    .border(1.dp, JarvisColors.ArcCyan.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
-                    .padding(14.dp)
-            ) {
-                Text(
-                    text = "INDEPENDENT BRAIN ACTIVE (NO API KEY NEEDED)",
-                    color = JarvisColors.EmeraldSpeak,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = offlineModel.detail,
-                    color = JarvisColors.TextPrimary,
-                    fontSize = 12.sp
-                )
-                if (offlineModel.state == OfflineModelState.DOWNLOADING) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    LinearProgressIndicator(
-                        progress = { offlineModel.progressPercent / 100f },
-                        color = JarvisColors.ArcCyan,
-                        trackColor = Color(0xFF1E293B),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-                if (offlineModel.state == OfflineModelState.READY) {
-                    OutlinedButton(onClick = onDeleteOfflineModel, modifier = Modifier.fillMaxWidth()) {
-                        Text("Delete 1.5GB Offline Model", color = JarvisColors.CrimsonAlert)
-                    }
-                } else if (offlineModel.state != OfflineModelState.DOWNLOADING) {
-                    Button(
-                        onClick = onDownloadOfflineModel,
-                        colors = ButtonDefaults.buttonColors(containerColor = JarvisColors.NeuralViolet, contentColor = Color.White),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("DOWNLOAD OFFLINE AI BRAIN (1.5 GB)", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        } else {
-            OutlinedTextField(
-                value = draft.apiKey,
-                onValueChange = { draft = draft.copy(apiKey = it) },
-                label = { Text("API Key (${draft.provider.displayName})") },
-                singleLine = true,
-                visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
-                trailingIcon = {
-                    IconButton(onClick = { showKey = !showKey }) {
-                        Icon(
-                            imageVector = if (showKey) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                            contentDescription = "Toggle key",
-                            tint = JarvisColors.ArcCyan
-                        )
-                    }
-                },
-                colors = fieldColors,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-            OutlinedTextField(
-                value = draft.model,
-                onValueChange = { draft = draft.copy(model = it) },
-                label = { Text("Model ID") },
-                singleLine = true,
-                colors = fieldColors,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-            OutlinedTextField(
-                value = draft.baseUrl,
-                onValueChange = { draft = draft.copy(baseUrl = it) },
-                label = { Text("Endpoint Base URL") },
-                singleLine = true,
-                colors = fieldColors,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-        OutlinedTextField(
-            value = draft.customPersona,
-            onValueChange = { draft = draft.copy(customPersona = it) },
-            label = { Text("System Persona / Behavior Instructions") },
-            minLines = 4,
-            maxLines = 7,
-            colors = fieldColors,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(14.dp))
-        Row(
+        // ENID Autonomous Offline Neural Core Card
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
                 .background(JarvisColors.PanelDark)
-                .border(1.dp, JarvisColors.PanelBorder, RoundedCornerShape(14.dp))
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .border(1.dp, JarvisColors.ArcCyan.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                .padding(14.dp)
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Auto-Speak Replies", color = JarvisColors.TextPrimary, fontWeight = FontWeight.Medium)
-                Text("Read J.A.R.V.I.S. responses aloud via TTS", color = JarvisColors.TextSecondary, fontSize = 12.sp)
-            }
-            Switch(
-                checked = draft.autoSpeak,
-                onCheckedChange = { draft = draft.copy(autoSpeak = it) },
-                colors = SwitchDefaults.colors(checkedThumbColor = JarvisColors.VoidBlack, checkedTrackColor = JarvisColors.ArcCyan)
+            Text(
+                text = "ENID AUTONOMOUS BRAIN",
+                color = JarvisColors.EmeraldSpeak,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace
             )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = offlineModel.detail,
+                color = JarvisColors.TextPrimary,
+                fontSize = 12.sp
+            )
+            if (offlineModel.state == OfflineModelState.DOWNLOADING) {
+                Spacer(modifier = Modifier.height(8.dp))
+                LinearProgressIndicator(
+                    progress = { offlineModel.progressPercent / 100f },
+                    color = JarvisColors.ArcCyan,
+                    trackColor = Color(0xFF1E293B),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            if (offlineModel.state == OfflineModelState.READY) {
+                OutlinedButton(onClick = onDeleteOfflineModel, modifier = Modifier.fillMaxWidth()) {
+                    Text("Manage Offline Neural Pack (1.5 GB Active)", color = JarvisColors.EmeraldSpeak)
+                }
+            } else if (offlineModel.state != OfflineModelState.DOWNLOADING) {
+                Button(
+                    onClick = onDownloadOfflineModel,
+                    colors = ButtonDefaults.buttonColors(containerColor = JarvisColors.NeuralViolet, contentColor = Color.White),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("INSTALL DEEP OFFLINE BRAIN (1.5 GB)", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                }
+            }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Natural Girl Voice Card
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -305,16 +195,16 @@ fun SettingsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Anime Girl Assistant Voice", color = JarvisColors.TextPrimary, fontWeight = FontWeight.Medium)
-                    Text("Bright, sweet anime-girl tone for Hindi & English", color = JarvisColors.TextSecondary, fontSize = 12.sp)
+                    Text("Natural Girl Voice", color = JarvisColors.TextPrimary, fontWeight = FontWeight.Medium)
+                    Text("Realistic female Hindi & English vocal synthesis", color = JarvisColors.TextSecondary, fontSize = 12.sp)
                 }
                 Switch(
                     checked = draft.femaleVoiceEnabled,
                     onCheckedChange = {
                         draft = draft.copy(
                             femaleVoiceEnabled = it,
-                            voicePitch = if (it) 1.32f else 0.92f,
-                            voiceSpeed = if (it) 1.07f else 1.02f
+                            voicePitch = if (it) 1.08f else 0.92f,
+                            voiceSpeed = if (it) 0.99f else 1.00f
                         )
                     },
                     colors = SwitchDefaults.colors(checkedThumbColor = JarvisColors.VoidBlack, checkedTrackColor = JarvisColors.ArcCyan)
@@ -324,11 +214,11 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(8.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(
-                        Triple("Anime Girl", 1.32f, 1.07f),
-                        Triple("Sweet Girl", 1.22f, 1.04f),
-                        Triple("Soft Warm", 1.12f, 1.00f)
+                        Triple("Real Girl", 1.08f, 0.99f),
+                        Triple("Soft Sweet", 1.15f, 0.98f),
+                        Triple("Warm Calm", 1.02f, 0.96f)
                     ).forEach { (label, p, s) ->
-                        val active = kotlin.math.abs(draft.voicePitch - p) < 0.03f
+                        val active = kotlin.math.abs(draft.voicePitch - p) < 0.025f
                         Text(
                             text = label,
                             color = if (active) JarvisColors.VoidBlack else JarvisColors.ArcCyan,
@@ -339,13 +229,13 @@ fun SettingsScreen(
                                 .background(if (active) JarvisColors.ArcCyan else Color(0xFF0E172A))
                                 .border(1.dp, JarvisColors.ArcCyan.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
                                 .clickable { draft = draft.copy(voicePitch = p, voiceSpeed = s) }
-                                .padding(horizontal = 9.dp, vertical = 5.dp)
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
                         )
                     }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Voice Pitch: ${"%.2f".format(draft.voicePitch)}x  •  Speed: ${"%.2f".format(draft.voiceSpeed)}x",
+                    text = "Voice Pitch: ${"%.2f".format(draft.voicePitch)}x  •  Pace: ${"%.2f".format(draft.voiceSpeed)}x",
                     color = JarvisColors.ArcCyan,
                     fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace
@@ -353,7 +243,7 @@ fun SettingsScreen(
                 Slider(
                     value = draft.voicePitch,
                     onValueChange = { draft = draft.copy(voicePitch = it) },
-                    valueRange = 0.95f..1.55f,
+                    valueRange = 0.92f..1.35f,
                     colors = SliderDefaults.colors(thumbColor = JarvisColors.ArcCyan, activeTrackColor = JarvisColors.ArcCyan)
                 )
             }
@@ -371,35 +261,34 @@ fun SettingsScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Hands-Free Conversation Loop", color = JarvisColors.TextPrimary, fontWeight = FontWeight.Medium)
-                Text("Re-open microphone after J.A.R.V.I.S. finishes speaking", color = JarvisColors.TextSecondary, fontSize = 12.sp)
+                Text("Auto-Speak Answers", color = JarvisColors.TextPrimary, fontWeight = FontWeight.Medium)
+                Text("ENID speaks her replies aloud automatically", color = JarvisColors.TextSecondary, fontSize = 12.sp)
             }
             Switch(
-                checked = draft.continuousListening,
-                onCheckedChange = { draft = draft.copy(continuousListening = it) },
+                checked = draft.autoSpeak,
+                onCheckedChange = { draft = draft.copy(autoSpeak = it) },
                 colors = SwitchDefaults.colors(checkedThumbColor = JarvisColors.VoidBlack, checkedTrackColor = JarvisColors.ArcCyan)
             )
         }
 
         Spacer(modifier = Modifier.height(10.dp))
         Text(
-            text = "SPEECH LANGUAGE (HINDI / HINGLISH / ENGLISH)",
+            text = "VOICE LANGUAGE (HINDI / HINGLISH / ENGLISH)",
             color = JarvisColors.TextSecondary,
             fontSize = 11.sp,
             fontFamily = FontFamily.Monospace,
-            letterSpacing = 1.2.sp
+            letterSpacing = 1.1.sp
         )
-        Spacer(modifier = Modifier.height(8.dp))
-        val locales = listOf(
-            "en-IN" to "Auto Hinglish + EN",
-            "hi-IN" to "Hindi (हिंदी)",
-            "en-US" to "English (US)"
-        )
+        Spacer(modifier = Modifier.height(6.dp))
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            locales.forEach { (tag, label) ->
+            listOf(
+                "en-IN" to "Auto Hinglish + EN",
+                "hi-IN" to "Hindi (हिंदी)",
+                "en-US" to "English (US)"
+            ).forEach { (tag, label) ->
                 val selected = draft.speechLocale == tag
                 Text(
                     text = label,
@@ -417,7 +306,7 @@ fun SettingsScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -429,12 +318,34 @@ fun SettingsScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Always-On Wake Word ('Jarvis')", color = JarvisColors.TextPrimary, fontWeight = FontWeight.Medium)
-                Text("Listen in background even while using other apps or screen locked", color = JarvisColors.TextSecondary, fontSize = 12.sp)
+                Text("Background Wake ('Hi Enid')", color = JarvisColors.TextPrimary, fontWeight = FontWeight.Medium)
+                Text("Runs in background even over other apps or screen locked", color = JarvisColors.TextSecondary, fontSize = 12.sp)
             }
             Switch(
                 checked = draft.alwaysOnWakeWord,
                 onCheckedChange = { draft = draft.copy(alwaysOnWakeWord = it) },
+                colors = SwitchDefaults.colors(checkedThumbColor = JarvisColors.VoidBlack, checkedTrackColor = JarvisColors.ArcCyan)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(JarvisColors.PanelDark)
+                .border(1.dp, JarvisColors.PanelBorder, RoundedCornerShape(14.dp))
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Hands-Free Conversation Loop", color = JarvisColors.TextPrimary, fontWeight = FontWeight.Medium)
+                Text("Re-open microphone after ENID finishes speaking", color = JarvisColors.TextSecondary, fontSize = 12.sp)
+            }
+            Switch(
+                checked = draft.continuousListening,
+                onCheckedChange = { draft = draft.copy(continuousListening = it) },
                 colors = SwitchDefaults.colors(checkedThumbColor = JarvisColors.VoidBlack, checkedTrackColor = JarvisColors.ArcCyan)
             )
         }
@@ -473,10 +384,10 @@ fun SettingsScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Jay Sir Owner Voice Lock", color = JarvisColors.TextPrimary, fontWeight = FontWeight.Medium)
+                Text("Jay Voice Calibration", color = JarvisColors.TextPrimary, fontWeight = FontWeight.Medium)
                 Text(
-                    if (ownerVoiceEnrolled) "Voice signature enrolled • Prioritizes Jay Sir"
-                    else "Enroll your voice print below to personalize command lock",
+                    if (ownerVoiceEnrolled) "Voice signature calibrated for Jay"
+                    else "Enroll your voice signature below",
                     color = JarvisColors.TextSecondary,
                     fontSize = 12.sp
                 )
@@ -510,7 +421,7 @@ fun SettingsScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(14.dp))
         Button(
             onClick = {
                 onSave(draft)
@@ -519,7 +430,7 @@ fun SettingsScreen(
             colors = ButtonDefaults.buttonColors(containerColor = JarvisColors.ArcCyan, contentColor = JarvisColors.VoidBlack),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("SAVE & APPLY CONFIGURATION", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+            Text("SAVE & APPLY SETTINGS", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
         }
 
         Spacer(modifier = Modifier.height(18.dp))
@@ -530,8 +441,25 @@ fun SettingsScreen(
             fontFamily = FontFamily.Monospace,
             letterSpacing = 1.2.sp
         )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = "If Android says 'Restricted setting' for Accessibility: tap Step 1 (App Info) -> tap top-right 3 dots (⋮) -> 'Allow restricted settings' -> then tap Step 2.",
+            color = JarvisColors.AmberExec,
+            fontSize = 11.sp,
+            lineHeight = 15.sp
+        )
         Spacer(modifier = Modifier.height(8.dp))
 
+        OutlinedButton(
+            onClick = onOpenAppInfo,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(Icons.Rounded.Security, contentDescription = null, tint = JarvisColors.AmberExec)
+            Spacer(modifier = Modifier.padding(4.dp))
+            Text("1. Unlock Restricted Setting (App Info)", color = JarvisColors.AmberExec)
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
         OutlinedButton(
             onClick = onOpenAccessibility,
             modifier = Modifier.fillMaxWidth()
@@ -539,7 +467,7 @@ fun SettingsScreen(
             Icon(Icons.Rounded.AccessibilityNew, contentDescription = null, tint = JarvisColors.ArcCyan)
             Spacer(modifier = Modifier.padding(4.dp))
             Text(
-                text = if (accessibilityActive) "Device Control Service: ACTIVE" else "Enable Device Control Accessibility",
+                text = if (accessibilityActive) "2. ENID Device Control: ACTIVE" else "2. Enable ENID Accessibility Control",
                 color = if (accessibilityActive) JarvisColors.EmeraldSpeak else JarvisColors.ArcCyan
             )
         }
@@ -551,7 +479,7 @@ fun SettingsScreen(
         ) {
             Icon(Icons.Rounded.Assistant, contentDescription = null, tint = JarvisColors.PlasmaBlue)
             Spacer(modifier = Modifier.padding(4.dp))
-            Text("Set as Default Digital Assistant (Side Button)", color = JarvisColors.PlasmaBlue)
+            Text("Set ENID as Default Digital Assistant", color = JarvisColors.PlasmaBlue)
         }
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -561,7 +489,7 @@ fun SettingsScreen(
         ) {
             Icon(Icons.Rounded.Layers, contentDescription = null, tint = JarvisColors.NeuralViolet)
             Spacer(modifier = Modifier.padding(4.dp))
-            Text("Enable Side Grids Over Other Apps (Overlay)", color = JarvisColors.NeuralViolet)
+            Text("Enable Side Grids Over Other Apps", color = JarvisColors.NeuralViolet)
         }
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -571,7 +499,7 @@ fun SettingsScreen(
         ) {
             Icon(Icons.Rounded.BatteryChargingFull, contentDescription = null, tint = JarvisColors.EmeraldSpeak)
             Spacer(modifier = Modifier.padding(4.dp))
-            Text("Set Battery Unrestricted (Screen-Off Wake)", color = JarvisColors.EmeraldSpeak)
+            Text("Set Battery Unrestricted (Background Wake)", color = JarvisColors.EmeraldSpeak)
         }
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -579,9 +507,9 @@ fun SettingsScreen(
             onClick = onLaunchStandbyRobot,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Icon(Icons.Rounded.Lock, contentDescription = null, tint = JarvisColors.AmberExec)
+            Icon(Icons.Rounded.Lock, contentDescription = null, tint = JarvisColors.ArcCyan)
             Spacer(modifier = Modifier.padding(4.dp))
-            Text("Preview Lock-Screen 2050 Robot Standby HUD", color = JarvisColors.AmberExec)
+            Text("Preview Lock-Screen Standby HUD", color = JarvisColors.ArcCyan)
         }
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -592,6 +520,100 @@ fun SettingsScreen(
             Icon(Icons.Rounded.DeleteSweep, contentDescription = null, tint = JarvisColors.CrimsonAlert)
             Spacer(modifier = Modifier.padding(4.dp))
             Text("Clear Conversation Log", color = JarvisColors.CrimsonAlert)
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0xFF0B1222))
+                .clickable { showCloudOptions = !showCloudOptions }
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "Advanced Neural Core Routing (Optional)",
+                color = JarvisColors.TextSecondary,
+                fontSize = 12.sp,
+                fontFamily = FontFamily.Monospace
+            )
+            Icon(
+                imageVector = if (showCloudOptions) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                contentDescription = null,
+                tint = JarvisColors.TextSecondary
+            )
+        }
+
+        if (showCloudOptions) {
+            Spacer(modifier = Modifier.height(10.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AiProvider.entries.forEach { provider ->
+                    val selected = draft.provider == provider
+                    Text(
+                        text = provider.displayName,
+                        color = if (selected) JarvisColors.VoidBlack else JarvisColors.ArcCyan,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (selected) JarvisColors.ArcCyan else Color(0xFF0E172A))
+                            .border(1.dp, JarvisColors.ArcCyan.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                            .clickable {
+                                draft = onSwitchProvider(provider).copy(
+                                    customPersona = draft.customPersona,
+                                    autoSpeak = draft.autoSpeak,
+                                    continuousListening = draft.continuousListening
+                                )
+                            }
+                            .padding(horizontal = 10.dp, vertical = 7.dp)
+                    )
+                }
+            }
+            if (draft.provider != AiProvider.INDEPENDENT) {
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = draft.apiKey,
+                    onValueChange = { draft = draft.copy(apiKey = it) },
+                    label = { Text("Endpoint Key") },
+                    singleLine = true,
+                    visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { showKey = !showKey }) {
+                            Icon(
+                                imageVector = if (showKey) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                contentDescription = "Toggle key",
+                                tint = JarvisColors.ArcCyan
+                            )
+                        }
+                    },
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = draft.model,
+                    onValueChange = { draft = draft.copy(model = it) },
+                    label = { Text("Model ID") },
+                    singleLine = true,
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = draft.baseUrl,
+                    onValueChange = { draft = draft.copy(baseUrl = it) },
+                    label = { Text("Endpoint Base URL") },
+                    singleLine = true,
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(24.dp))

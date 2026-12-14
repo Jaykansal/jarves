@@ -26,7 +26,7 @@ data class OfflineModelStatus(
     val progressPercent: Int = 0,
     val downloadedMb: Long = 0,
     val totalMb: Long = 1525,
-    val detail: String = "Tap to download 1.5GB Offline Neural Model (No API Key)"
+    val detail: String = "Core Brain active • Tap below to install Deep Offline Pack (1.5 GB)"
 )
 
 class OnDeviceLlmEngine(private val context: Context) {
@@ -54,7 +54,7 @@ class OnDeviceLlmEngine(private val context: Context) {
                 progressPercent = 100,
                 downloadedMb = modelFile.length() / (1024L * 1024L),
                 totalMb = modelFile.length() / (1024L * 1024L),
-                detail = "100% Offline Qwen2.5-1.5B Neural Brain Ready"
+                detail = "ENID Deep Offline Neural Brain Ready (100% On-Device)"
             )
         } else {
             OfflineModelStatus()

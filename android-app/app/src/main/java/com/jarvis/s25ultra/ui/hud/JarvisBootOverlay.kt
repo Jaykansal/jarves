@@ -51,11 +51,11 @@ fun JarvisBootOverlay(
 
     val stages = remember {
         listOf(
-            "INITIALIZING NEURAL CORE KERNEL...",
-            "LINKING GALAXY S25 ULTRA TELEMETRY...",
-            "COMPILING AGSL PLASMA SHADERS...",
-            "MOUNTING VOICE & TOOL MATRICES...",
-            "J.A.R.V.I.S. ONLINE // SYSTEMS READY."
+            "INITIALIZING E.N.I.D. CORE...",
+            "LINKING GALAXY S25 ULTRA SENSORS...",
+            "SYNCHRONIZING PERSONAL MEMORY...",
+            "ACTIVATING VOICE MATRIX...",
+            "E.N.I.D. ONLINE // HI JAY."
         )
     }
 
@@ -151,7 +151,7 @@ fun JarvisBootOverlay(
                 modifier = Modifier.padding(top = 290.dp, start = 24.dp, end = 24.dp)
             ) {
                 Text(
-                    text = "J.A.R.V.I.S // S25 ULTRA HUD",
+                    text = "E.N.I.D. // S25 ULTRA",
                     color = JarvisColors.ArcCyan,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,

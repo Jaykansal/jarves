@@ -89,11 +89,14 @@ fun HudTelemetryBar(
             .clip(RoundedCornerShape(16.dp))
             .background(JarvisColors.PanelDark)
             .border(1.dp, JarvisColors.PanelBorder, RoundedCornerShape(16.dp))
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Box(
                 modifier = Modifier
                     .size(9.dp)
@@ -101,16 +104,18 @@ fun HudTelemetryBar(
                     .background(JarvisColors.ArcCyan.copy(alpha = pulseAlpha))
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "J.A.R.V.I.S // ${telemetry.deviceModel.uppercase()}",
+                    text = "E.N.I.D. // S25 ULTRA",
                     color = JarvisColors.TextPrimary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace
+                    fontFamily = FontFamily.Monospace,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "${provider.displayName} • $modelName",
+                    text = if (provider == AiProvider.INDEPENDENT) "NEURAL CORE • AUTONOMOUS" else "NEURAL CORE • LINKED",
                     color = JarvisColors.ArcCyan,
                     fontSize = 10.sp,
                     fontFamily = FontFamily.Monospace,
@@ -120,49 +125,53 @@ fun HudTelemetryBar(
             }
         }
 
+        Spacer(modifier = Modifier.width(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 imageVector = if (telemetry.isCharging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd,
                 contentDescription = "Battery",
                 tint = if (telemetry.batteryPercent > 20) JarvisColors.EmeraldSpeak else JarvisColors.CrimsonAlert,
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(15.dp)
             )
-            Spacer(modifier = Modifier.width(3.dp))
+            Spacer(modifier = Modifier.width(2.dp))
             Text(
                 text = "${telemetry.batteryPercent}%",
                 color = JarvisColors.TextPrimary,
                 fontSize = 11.sp,
                 fontFamily = FontFamily.Monospace
             )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = telemetry.networkType,
-                color = JarvisColors.PlasmaBlue,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontFamily = FontFamily.Monospace
-            )
             Spacer(modifier = Modifier.width(6.dp))
-            IconButton(
-                onClick = onOpenBrain,
-                modifier = Modifier.size(32.dp)
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF131E36))
+                    .border(1.dp, JarvisColors.NeuralViolet.copy(alpha = 0.6f), CircleShape)
+                    .clickable { onOpenBrain() },
+                contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Psychology,
                     contentDescription = "Personal Brain Vault",
                     tint = JarvisColors.NeuralViolet,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(19.dp)
                 )
             }
-            IconButton(
-                onClick = onOpenSettings,
-                modifier = Modifier.size(32.dp)
+            Spacer(modifier = Modifier.width(6.dp))
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF131E36))
+                    .border(1.dp, JarvisColors.ArcCyan.copy(alpha = 0.6f), CircleShape)
+                    .clickable { onOpenSettings() },
+                contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Settings,
                     contentDescription = "Settings",
                     tint = JarvisColors.ArcCyan,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(19.dp)
                 )
             }
         }
@@ -230,8 +239,8 @@ fun AnimatedMessageCard(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = when (message.role) {
-                                MessageRole.USER -> "YOU"
-                                MessageRole.JARVIS -> "J.A.R.V.I.S"
+                                MessageRole.USER -> "JAY"
+                                MessageRole.JARVIS -> "E.N.I.D."
                                 MessageRole.TOOL -> "SYSTEM ACTION"
                             },
                             color = accent,

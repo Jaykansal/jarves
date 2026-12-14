@@ -93,7 +93,7 @@ fun BrainMemoryScreen(
             Icon(Icons.Rounded.Psychology, contentDescription = null, tint = JarvisColors.NeuralViolet)
             Spacer(modifier = Modifier.padding(4.dp))
             Text(
-                text = "PERSONAL BRAIN & MEMORY VAULT",
+                text = "E.N.I.D. PERSONAL BRAIN & MEMORY",
                 color = JarvisColors.ArcCyan,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
@@ -112,7 +112,7 @@ fun BrainMemoryScreen(
                 .padding(14.dp)
         ) {
             Text(
-                text = "JAY SIR COMPANION CORE • BOND LEVEL ${brainState.bondLevel}",
+                text = "JAY COMPANION CORE • BOND LEVEL ${brainState.bondLevel}",
                 color = JarvisColors.NeuralViolet,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
@@ -120,7 +120,7 @@ fun BrainMemoryScreen(
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text("Her Mood: ${brainState.currentMood}", color = JarvisColors.TextPrimary, fontSize = 13.sp)
-            Text("Jay Sir's Vibe: ${brainState.jayCurrentVibe}", color = JarvisColors.ArcCyan, fontSize = 12.sp)
+            Text("Jay's Vibe: ${brainState.jayCurrentVibe}", color = JarvisColors.ArcCyan, fontSize = 12.sp)
             Text(
                 "Personal Talks: ${brainState.totalInteractions}  •  Memories Stored: ${memories.size}",
                 color = JarvisColors.TextSecondary,
@@ -154,7 +154,7 @@ fun BrainMemoryScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = JarvisColors.NeuralViolet, contentColor = Color.White),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("DOWNLOAD OFFLINE AI BRAIN (1.5 GB • NO API KEY)", fontSize = 11.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                    Text("INSTALL DEEP OFFLINE BRAIN (1.5 GB)", fontSize = 11.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -172,7 +172,7 @@ fun BrainMemoryScreen(
         OutlinedTextField(
             value = newValue,
             onValueChange = { newValue = it },
-            label = { Text("Personal Detail for J.A.R.V.I.S. to Remember") },
+            label = { Text("Personal Detail for ENID to Remember") },
             colors = fieldColors,
             modifier = Modifier.fillMaxWidth()
         )

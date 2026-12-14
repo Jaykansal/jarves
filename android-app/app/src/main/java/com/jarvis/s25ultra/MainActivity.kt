@@ -127,7 +127,9 @@ private fun JarvisRootApp(viewModel: JarvisViewModel) {
 
     val permLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { }
+    ) {
+        viewModel.ensureBackgroundServiceIfPermitted()
+    }
 
     val cameraPreviewLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.TakePicturePreview()
@@ -152,6 +154,8 @@ private fun JarvisRootApp(viewModel: JarvisViewModel) {
         }
         if (needed.isNotEmpty()) {
             permLauncher.launch(needed.toTypedArray())
+        } else {
+            viewModel.ensureBackgroundServiceIfPermitted()
         }
     }
 
@@ -193,6 +197,7 @@ private fun JarvisRootApp(viewModel: JarvisViewModel) {
                 onDeleteOfflineModel = { viewModel.deleteOfflineModel() },
                 onEnrollVoice = { viewModel.enrollOwnerVoice() },
                 onClearVoice = { viewModel.clearOwnerVoice() },
+                onOpenAppInfo = { viewModel.openDevicePanel("app_info") },
                 onOpenAccessibility = { viewModel.openDevicePanel("accessibility") },
                 onOpenDefaultAssistant = { viewModel.openDevicePanel("assistant") },
                 onOpenOverlayPermission = { viewModel.openDevicePanel("overlay") },

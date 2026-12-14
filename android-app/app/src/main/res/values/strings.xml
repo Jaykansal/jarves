@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">J.A.R.V.I.S.</string>
-    <string name="accessibility_service_label">J.A.R.V.I.S. Device Control</string>
-    <string name="accessibility_service_description">Allows J.A.R.V.I.S. to perform system navigation actions (Home, Back, Recents, Notifications, Screenshot, Lock Screen) when you command it.</string>
+    <string name="app_name">ENID</string>
+    <string name="accessibility_service_label">ENID Device Control</string>
+    <string name="accessibility_service_description">Allows ENID to assist with screen reading, taps, scrolling, screenshots, and system navigation on your Galaxy S25 Ultra.</string>
 </resources>

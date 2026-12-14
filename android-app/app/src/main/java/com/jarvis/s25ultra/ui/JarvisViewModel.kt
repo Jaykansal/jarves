@@ -67,7 +67,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         listOf(
             ChatMessage(
                 role = MessageRole.JARVIS,
-                text = "Hi Jay Sir! Main aapki personal AI companion hoon—aapki har baat, yaad aur feeling mere brain me safe rahegi. Hindi, Hinglish ya English me kuch bhi boliye."
+                text = "Hi Jay! Main ENID hoon—aapki personal AI companion. Ab aap mujhse Hindi, Hinglish ya English me kuch bhi pooch sakte hain ya phone control karwa sakte hain."
             )
         )
     }
@@ -163,14 +163,20 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
     fun dismissBootOverlay() {
         _uiState.update { it.copy(showBootOverlay = false) }
         if (_uiState.value.config.autoSpeak) {
-            voiceEngine.speak("Hi Jay Sir. All S25 Ultra systems are online.")
+            voiceEngine.speak("Hi Jay, ENID online hai.")
+        }
+    }
+
+    fun ensureBackgroundServiceIfPermitted() {
+        if (_uiState.value.config.alwaysOnWakeWord) {
+            JarvisAlwaysOnService.start(getApplication())
         }
     }
 
     fun greetJaySirAndListen() {
         viewModelScope.launch {
-            voiceEngine.speak("Hi Jay Sir, I am listening.")
-            delay(1350)
+            voiceEngine.speak("Hi Jay, main sun rahi hoon.")
+            delay(1300)
             if (_uiState.value.jarvisState == JarvisState.IDLE) {
                 voiceEngine.startListening()
             }
@@ -198,7 +204,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                         statusBanner = "Jay Sir voice signature calibrated and locked."
                     )
                 }
-                voiceEngine.speak("Voice signature calibrated. I will prioritize your voice, Jay Sir.")
+                voiceEngine.speak("Voice signature saved. Main ab aapki voice recognize kar rahi hoon.")
             } else {
                 _uiState.update {
                     it.copy(
@@ -351,7 +357,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         } else {
             JarvisAlwaysOnService.stop(getApplication())
         }
-        _uiState.update { it.copy(config = newConfig, statusBanner = "Hi Jay Sir, neural configuration updated.") }
+        _uiState.update { it.copy(config = newConfig, statusBanner = "Settings saved.") }
     }
 
     fun addManualMemory(key: String, value: String, category: MemoryCategory) {
@@ -371,7 +377,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                 messages = listOf(
                     ChatMessage(
                         role = MessageRole.JARVIS,
-                        text = "Hi Jay Sir, chat screen cleared—lekin aapki personal memories mere Brain Vault me safe hain."
+                        text = "Chat log cleared—lekin aapki saari personal memories mere Brain Vault me safe hain."
                     )
                 ),
                 statusBanner = null
@@ -382,6 +388,13 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
     fun openDevicePanel(panel: String) {
         val app = getApplication<Application>()
         when (panel) {
+            "app_info" -> {
+                val intent = Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:${app.packageName}")
+                ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                app.startActivity(intent)
+            }
             "overlay" -> {
                 val intent = Intent(
                     Settings.ACTION_MANAGE_OVERLAY_PERMISSION,

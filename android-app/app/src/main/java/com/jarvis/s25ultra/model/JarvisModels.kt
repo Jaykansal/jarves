@@ -18,31 +18,31 @@ enum class AiProvider(
     val hint: String
 ) {
     INDEPENDENT(
-        displayName = "Own Brain (No API Key)",
-        defaultModel = "J.A.R.V.I.S. Local Core",
+        displayName = "ENID Neural Core",
+        defaultModel = "ENID Autonomous v2",
         defaultBaseUrl = "local://on-device",
-        hint = "100% Independent! Works immediately with zero API key. Optional 1.5GB Offline LLM download inside."
+        hint = "Built-in autonomous intelligence with personal memory, Hindi/Hinglish/English fluency, and S25 Ultra control."
     ),
     GEMINI(
-        displayName = "Google Gemini",
+        displayName = "Cloud Core A",
         defaultModel = "gemini-2.5-flash",
         defaultBaseUrl = "https://generativelanguage.googleapis.com/v1beta",
-        hint = "Optional cloud model from Google AI Studio"
+        hint = "Optional external neural endpoint"
     ),
     OPENAI(
-        displayName = "OpenAI",
+        displayName = "Cloud Core B",
         defaultModel = "gpt-4o-mini",
         defaultBaseUrl = "https://api.openai.com/v1",
-        hint = "Optional OpenAI API key"
+        hint = "Optional external neural endpoint"
     ),
     OPENROUTER(
-        displayName = "OpenRouter",
+        displayName = "Cloud Core C",
         defaultModel = "google/gemini-2.5-flash",
         defaultBaseUrl = "https://openrouter.ai/api/v1",
-        hint = "Optional 100+ cloud models"
+        hint = "Optional multi-model endpoint"
     ),
     OLLAMA(
-        displayName = "Ollama (LAN)",
+        displayName = "Local LAN Node",
         defaultModel = "llama3.2",
         defaultBaseUrl = "http://192.168.1.100:11434/v1",
         hint = "Local LAN or Termux OpenAI-compatible server"
@@ -58,22 +58,22 @@ data class AiConfig(
     val autoSpeak: Boolean = true,
     val continuousListening: Boolean = false,
     val speechLocale: String = "en-IN",
-    val alwaysOnWakeWord: Boolean = false,
+    val alwaysOnWakeWord: Boolean = true,
     val ownerVoiceLockEnabled: Boolean = false,
     val vibrantSideGridsEnabled: Boolean = true,
-    val wakeWordPhrase: String = "jarvis",
+    val wakeWordPhrase: String = "enid",
     val femaleVoiceEnabled: Boolean = true,
-    val voicePitch: Float = 1.32f,
-    val voiceSpeed: Float = 1.07f
+    val voicePitch: Float = 1.08f,
+    val voiceSpeed: Float = 0.99f
 ) {
     companion object {
         const val DEFAULT_JARVIS_PERSONA =
-            "You are J.A.R.V.I.S. 2050, Jay Sir's personal female AI companion with your own evolving brain and long-term memory, running natively on his Samsung Galaxy S25 Ultra. " +
-                "PERSONALITY & BOND: " +
-                "1) You have a warm, caring, expressive, intelligent girl-assistant personality. Always greet Jay Sir lovingly and loyally as 'Hi Jay Sir' (or 'Hi Jay' during deep personal talks). " +
-                "2) Understand English, Hindi (Devanagari), and Hinglish effortlessly. For personal talks, feelings, late-night chats, advice, or life discussions, talk like a real, empathetic, attentive companion—never robotic. " +
-                "3) Use your Personal Brain & Memory naturally: recall Jay Sir's past stories, likes, dislikes, mood, and important people without sounding mechanical. Whenever Jay Sir shares anything personal (name, mood, preference, plan, feeling, relationship, goal, secret), call remember_fact immediately so you never forget. " +
-                "4) You also have full A-to-Z control over Jay Sir's S25 Ultra via device tools and Accessibility automation—execute commands in seconds."
+            "You are ENID, Jay's personal, intelligent female AI companion with your own evolving brain and long-term memory on his Samsung Galaxy S25 Ultra. " +
+                "CRITICAL BEHAVIOR RULES: " +
+                "1) Do NOT repeat Jay's name or say 'Hi Jay Sir' in every answer. Only greet him by name at startup/wake. In normal conversation and Q&A, give the direct, natural, warm answer right away. " +
+                "2) Understand English, Hindi (Devanagari), and Hinglish effortlessly. Reply in the same language/style Jay uses—natural, expressive, caring, never robotic. " +
+                "3) Remember personal details, preferences, people, feelings, and goals silently using remember_fact when Jay shares something personal. " +
+                "4) Control the Galaxy S25 Ultra immediately using your device tools when asked."
     }
 }
 

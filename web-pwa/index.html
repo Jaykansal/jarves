@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#030712" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="./manifest.json" />
-  <title>J.A.R.V.I.S. 2050 // S25 ULTRA</title>
+  <title>E.N.I.D. // S25 ULTRA</title>
   <style>
     :root {
       --bg: #030712;
@@ -227,8 +227,8 @@
 
   <div class="boot" id="bootScreen">
     <div class="boot-ring"></div>
-    <div class="boot-text">J.A.R.V.I.S // 2050 NEURAL CORE</div>
-    <div class="boot-sub" id="bootStage">BOOTING CYBER-MECHA HUD FOR JAY SIR...</div>
+    <div class="boot-text">E.N.I.D. // NEURAL CORE</div>
+    <div class="boot-sub" id="bootStage">BOOTING E.N.I.D. FOR JAY...</div>
   </div>
 
   <button class="standby-exit" onclick="toggleStandby()">EXIT STANDBY ROBOT MODE</button>
@@ -238,8 +238,8 @@
       <div class="hud-title">
         <div class="pulse-dot"></div>
         <div>
-          <div class="hud-main-label">HI JAY SIR // S25 ULTRA 2050</div>
-          <div class="hud-sub-label" id="modelBadge">GEMINI • HI/EN BILINGUAL</div>
+          <div class="hud-main-label">E.N.I.D. // S25 ULTRA</div>
+          <div class="hud-sub-label" id="modelBadge">AUTONOMOUS CORE • ACTIVE</div>
         </div>
       </div>
       <div class="hud-right">
@@ -252,7 +252,7 @@
 
     <div class="core-wrap" onclick="toggleVoice()">
       <canvas id="coreCanvas"></canvas>
-      <div class="state-tag" id="stateTag">HI JAY SIR // TAP CORE TO SPEAK</div>
+      <div class="state-tag" id="stateTag">E.N.I.D. // TAP TO SPEAK</div>
     </div>
 
     <div class="chat-log" id="chatLog"></div>
@@ -688,8 +688,8 @@
       if (cfg.girlVoice !== false) {
         const v = pickGirlVoice(targetLang);
         if (v) utt.voice = v;
-        utt.pitch = 1.32;
-        utt.rate = 1.07;
+        utt.pitch = 1.08;
+        utt.rate = 0.99;
       } else {
         utt.pitch = 0.92;
         utt.rate = 1.04;

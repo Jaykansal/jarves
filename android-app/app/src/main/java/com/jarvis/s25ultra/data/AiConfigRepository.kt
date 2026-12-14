@@ -15,6 +15,20 @@ class AiConfigRepository(context: Context) {
     private val prefs = context.getSharedPreferences("jarvis_s25_prefs", Context.MODE_PRIVATE)
 
     fun loadConfig(): AiConfig {
+        // Migrate legacy v1 configs so ENID Independent Core, natural girl voice, and "enid" wake word take effect cleanly
+        val schemaVer = prefs.getInt("enid_schema_ver", 1)
+        if (schemaVer < 2) {
+            prefs.edit()
+                .putInt("enid_schema_ver", 2)
+                .putString("provider", AiProvider.INDEPENDENT.name)
+                .putString("wake_word_phrase", "enid")
+                .putBoolean("always_on_wake", true)
+                .putFloat("voice_pitch", 1.08f)
+                .putFloat("voice_speed", 0.99f)
+                .putString("persona", AiConfig.DEFAULT_JARVIS_PERSONA)
+                .apply()
+        }
+
         val providerName = prefs.getString("provider", AiProvider.INDEPENDENT.name) ?: AiProvider.INDEPENDENT.name
         val provider = runCatching { AiProvider.valueOf(providerName) }.getOrDefault(AiProvider.INDEPENDENT)
         return AiConfig(
@@ -27,13 +41,13 @@ class AiConfigRepository(context: Context) {
             autoSpeak = prefs.getBoolean("auto_speak", true),
             continuousListening = prefs.getBoolean("continuous_listening", false),
             speechLocale = prefs.getString("speech_locale", "en-IN") ?: "en-IN",
-            alwaysOnWakeWord = prefs.getBoolean("always_on_wake", false),
+            alwaysOnWakeWord = prefs.getBoolean("always_on_wake", true),
             ownerVoiceLockEnabled = prefs.getBoolean("owner_voice_lock", false),
             vibrantSideGridsEnabled = prefs.getBoolean("vibrant_side_grids", true),
-            wakeWordPhrase = prefs.getString("wake_word_phrase", "jarvis") ?: "jarvis",
+            wakeWordPhrase = prefs.getString("wake_word_phrase", "enid") ?: "enid",
             femaleVoiceEnabled = prefs.getBoolean("female_voice_enabled", true),
-            voicePitch = prefs.getFloat("voice_pitch", 1.32f),
-            voiceSpeed = prefs.getFloat("voice_speed", 1.07f)
+            voicePitch = prefs.getFloat("voice_pitch", 1.08f),
+            voiceSpeed = prefs.getFloat("voice_speed", 0.99f)
         )
     }
 
@@ -60,7 +74,7 @@ class AiConfigRepository(context: Context) {
             .putBoolean("always_on_wake", config.alwaysOnWakeWord)
             .putBoolean("owner_voice_lock", config.ownerVoiceLockEnabled)
             .putBoolean("vibrant_side_grids", config.vibrantSideGridsEnabled)
-            .putString("wake_word_phrase", config.wakeWordPhrase.trim().lowercase().ifEmpty { "jarvis" })
+            .putString("wake_word_phrase", config.wakeWordPhrase.trim().lowercase().ifEmpty { "enid" })
             .putBoolean("female_voice_enabled", config.femaleVoiceEnabled)
             .putFloat("voice_pitch", config.voicePitch.coerceIn(0.75f, 1.65f))
             .putFloat("voice_speed", config.voiceSpeed.coerceIn(0.75f, 1.45f))

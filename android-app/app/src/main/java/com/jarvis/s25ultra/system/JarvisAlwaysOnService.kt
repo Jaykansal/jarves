@@ -7,7 +7,10 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
+import android.Manifest
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -21,6 +24,8 @@ import android.speech.SpeechRecognizer
 import android.view.Gravity
 import android.view.WindowManager
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import com.jarvis.s25ultra.LockScreenJarvisActivity
 import com.jarvis.s25ultra.MainActivity
 import com.jarvis.s25ultra.data.AiConfigRepository
@@ -40,7 +45,16 @@ class JarvisAlwaysOnService : Service() {
         super.onCreate()
         configRepo = AiConfigRepository(this)
         createNotificationChannel()
-        startForeground(NOTIF_ID, buildNotification())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            ServiceCompat.startForeground(
+                this,
+                NOTIF_ID,
+                buildNotification(),
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            )
+        } else {
+            startForeground(NOTIF_ID, buildNotification())
+        }
         acquireWakeLock()
         attachSideGridOverlayIfAllowed()
         isRunning = true
@@ -156,8 +170,14 @@ class JarvisAlwaysOnService : Service() {
 
     private fun containsWakeWord(text: String, wakePhrase: String): Boolean {
         val lower = text.lowercase()
-        val target = wakePhrase.lowercase().ifBlank { "jarvis" }
-        return target in lower || "jarves" in lower || "जार्विस" in text
+        val target = wakePhrase.lowercase().ifBlank { "enid" }
+        return target in lower ||
+            "enid" in lower ||
+            "anid" in lower ||
+            "ened" in lower ||
+            "inid" in lower ||
+            "एनिड" in text ||
+            "एनीड" in text
     }
 
     private fun handleHeardPhrase(text: String, wakePhrase: String) {
@@ -170,7 +190,7 @@ class JarvisAlwaysOnService : Service() {
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         val isScreenOn = pm.isInteractive
         val extractedCommand = text
-            .replace(Regex("(?i)(hey|hi|ok|hello)?\\s*(jarvis|jarves|जार्विस)"), "")
+            .replace(Regex("(?i)(hey|hi|ok|hello)?\\s*(enid|anid|ened|inid|एनिड|एनीड)"), "")
             .trim()
 
         if (!isScreenOn) {
@@ -224,8 +244,8 @@ class JarvisAlwaysOnService : Service() {
             PendingIntent.FLAG_IMMUTABLE
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("J.A.R.V.I.S. 2050 Active")
-            .setContentText("Listening for Jay Sir ('Hey Jarvis') + Vibrant Side Grids")
+            .setContentTitle("E.N.I.D. Active")
+            .setContentText("Listening for 'Hi Enid' in background")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentIntent(openIntent)
             .addAction(android.R.drawable.ic_media_pause, "Pause", stopIntent)
@@ -259,6 +279,11 @@ class JarvisAlwaysOnService : Service() {
             private set
 
         fun start(context: Context) {
+            val hasMic = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!hasMic) return
             val intent = Intent(context, JarvisAlwaysOnService::class.java)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)

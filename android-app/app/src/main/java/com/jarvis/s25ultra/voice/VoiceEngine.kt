@@ -33,8 +33,8 @@ class VoiceEngine(
 
     private var speechLocaleTag: String = "en-IN"
     private var femaleVoiceEnabled: Boolean = true
-    private var voicePitch: Float = 1.32f
-    private var voiceSpeed: Float = 1.07f
+    private var voicePitch: Float = 1.08f
+    private var voiceSpeed: Float = 0.99f
 
     init {
         initTts()
@@ -46,8 +46,8 @@ class VoiceEngine(
 
     fun updateVoiceProfile(femaleEnabled: Boolean, pitch: Float, speed: Float) {
         femaleVoiceEnabled = femaleEnabled
-        voicePitch = pitch.coerceIn(0.75f, 1.65f)
-        voiceSpeed = speed.coerceIn(0.75f, 1.45f)
+        voicePitch = pitch.coerceIn(0.80f, 1.40f)
+        voiceSpeed = speed.coerceIn(0.80f, 1.30f)
         applyVoiceSelection(Locale.forLanguageTag(speechLocaleTag))
     }
 

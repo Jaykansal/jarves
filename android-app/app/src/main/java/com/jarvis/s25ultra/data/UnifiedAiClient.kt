@@ -85,7 +85,7 @@ class UnifiedAiClient(
         val localDevice = toolExecutor.tryLocalFallbackCommand(userPrompt)
         if (localDevice != null) {
             return AiTurnResult(
-                replyText = "Hi Jay Sir, $localDevice",
+                replyText = localDevice,
                 executedTools = listOf(localDevice)
             )
         }
@@ -96,13 +96,13 @@ class UnifiedAiClient(
             return AiTurnResult(replyText = personalReply)
         }
 
-        // 3. True On-Device Offline Neural LLM (Qwen2.5-1.5B via MediaPipe, zero API key!)
+        // 3. True On-Device Offline Neural LLM (if installed)
         if (onDeviceLlm.isModelReady()) {
-            onToolExecuting("Thinking on Offline Neural Brain...")
+            onToolExecuting("ENID Neural Core thinking...")
             val sysPrompt = buildString {
                 append(config.customPersona)
                 append(personalBrain.buildBrainContextPrompt())
-                append("\nYou are running 100% offline inside Jay Sir's S25 Ultra. Reply concisely and warmly as 'Hi Jay Sir'.")
+                append("\nReply naturally and concisely without repeating Jay's name.")
             }
             val llmReply = runCatching { onDeviceLlm.generateReply(sysPrompt, userPrompt) }.getOrNull()
             if (!llmReply.isNullOrBlank()) {
@@ -110,21 +110,21 @@ class UnifiedAiClient(
             }
         }
 
-        // 4. Built-in Live Knowledge Synthesizer (Zero API Key, DuckDuckGo + Wikipedia)
+        // 4. Built-in Live Knowledge Synthesizer (DuckDuckGo + Wikipedia)
         val searchTopic = personalBrain.cleanSearchTopic(userPrompt)
         if (searchTopic.length >= 2) {
-            onToolExecuting("Searching Knowledge Matrix...")
+            onToolExecuting("Checking knowledge matrix...")
             val webAns = runCatching { toolExecutor.searchWeb(searchTopic) }.getOrNull()
             if (!webAns.isNullOrBlank() && !webAns.startsWith("No instant web abstract")) {
                 return AiTurnResult(
-                    replyText = "Hi Jay Sir! $webAns",
+                    replyText = webAns,
                     executedTools = listOf("Knowledge Lookup: $searchTopic")
                 )
             }
         }
 
         return AiTurnResult(
-            replyText = "Hi Jay Sir! Maine aapki yeh baat apne brain me note kar li hai. Agar aap chahte hain ki main bina kisi API key ke har complex sawaal, coding aur deep baatein 100% offline samjhoon, toh Brain Vault (🧠) ya Settings me ek baar 'Download Offline AI Brain (1.5 GB)' par tap kar dijiye!"
+            replyText = "Maine aapki yeh baat samajh kar apne brain me save kar li hai. Agar aap iske baare me aur detail me poochhenge ya koi command denge, main turant help karungi."
         )
     }
 
@@ -199,7 +199,7 @@ class UnifiedAiClient(
 
             if (fnCalls.isEmpty()) {
                 return AiTurnResult(
-                    replyText = textParts.joinToString("\n").ifBlank { "Done, Jay Sir." },
+                    replyText = textParts.joinToString("\n").ifBlank { "Done." },
                     executedTools = executed
                 )
             }
@@ -285,7 +285,7 @@ class UnifiedAiClient(
 
             val toolCalls = assistantMsg.optJSONArray("tool_calls")
             if (toolCalls == null || toolCalls.length() == 0) {
-                val reply = assistantMsg.optString("content").ifBlank { "Done, Jay Sir." }
+                val reply = assistantMsg.optString("content").ifBlank { "Done." }
                 return AiTurnResult(reply, executed)
             }
 
