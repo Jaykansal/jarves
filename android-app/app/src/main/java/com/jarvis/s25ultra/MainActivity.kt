@@ -273,6 +273,8 @@ private fun JarvisRootApp(viewModel: JarvisViewModel) {
                     audioLevel = state.audioLevel,
                     onCoreTap = { viewModel.toggleVoiceInput() },
                     compactMode = imeVisible,
+                    sensorTiltX = state.sensorTiltX,
+                    sensorTiltY = state.sensorTiltY,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(avatarHeight)

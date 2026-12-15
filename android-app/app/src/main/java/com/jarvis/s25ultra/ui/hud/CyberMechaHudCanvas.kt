@@ -82,7 +82,9 @@ fun CyberMechaHudCanvas(
     audioLevel: Float,
     onCoreTap: () -> Unit,
     modifier: Modifier = Modifier,
-    compactMode: Boolean = false
+    compactMode: Boolean = false,
+    sensorTiltX: Float = 0f,
+    sensorTiltY: Float = 0f
 ) {
     val targetColor = when (state) {
         JarvisState.IDLE -> JarvisColors.ArcCyan
@@ -127,8 +129,8 @@ fun CyberMechaHudCanvas(
     var time by remember { mutableFloatStateOf(0f) }
     var pointerOffsetNorm by remember { mutableStateOf(Offset.Zero) }
 
-    val smoothLookX by animateFloatAsState(pointerOffsetNorm.x, spring(Spring.DampingRatioLowBouncy), label = "LookX")
-    val smoothLookY by animateFloatAsState(pointerOffsetNorm.y, spring(Spring.DampingRatioLowBouncy), label = "LookY")
+    val smoothLookX by animateFloatAsState((pointerOffsetNorm.x * 0.6f + sensorTiltX * 0.65f).coerceIn(-1f, 1f), spring(Spring.DampingRatioLowBouncy), label = "LookX")
+    val smoothLookY by animateFloatAsState((pointerOffsetNorm.y * 0.6f + sensorTiltY * 0.65f).coerceIn(-1f, 1f), spring(Spring.DampingRatioLowBouncy), label = "LookY")
 
     LaunchedEffect(state) { shockwaves.add(EnidShockwave(0f)) }
 

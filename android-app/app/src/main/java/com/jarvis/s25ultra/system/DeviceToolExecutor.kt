@@ -40,7 +40,8 @@ import java.util.concurrent.TimeUnit
 
 class DeviceToolExecutor(
     private val context: Context,
-    private val configRepository: AiConfigRepository
+    private val configRepository: AiConfigRepository,
+    private val sensorCore: RobotSensorCore? = null
 ) {
     private val timetableEngine = TimetableEngine(configRepository)
 
@@ -259,8 +260,19 @@ class DeviceToolExecutor(
             ("flashlight" in lower || "torch" in lower || "light" in lower) &&
                 ("off" in lower || "band" in lower || "bujhao" in lower || "disable" in lower) ->
                 toggleFlashlight(false)
-            "battery" in lower || "device status" in lower || "storage" in lower || "halat" in lower ->
+            "battery" in lower || "device status" in lower || "storage" in lower || "halat" in lower || "diagnostics" in lower || "ram" in lower ->
                 getDeviceStatus()
+            "briefing" in lower || "aaj ka brief" in lower || "daily brief" in lower ->
+                buildMorningBriefing()
+            "study mode" in lower -> {
+                setRingerMode("VIBRATE")
+                setTimer(3000, "Study Focus 50m")
+                "Study Mode activated: Phone vibrate par kar diya aur 50 minute ka focus timer set kar diya hai."
+            }
+            "sleep mode" in lower -> {
+                setRingerMode("SILENT")
+                "Sleep Mode activated: Phone silent kar diya hai. Aaram se so jaao!"
+            }
             "read screen" in lower || "screen padho" in lower || "screen pe kya" in lower -> readScreen()
             "screenshot" in lower || "screen shot" in lower -> performSystemAction("SCREENSHOT")
             "lock screen" in lower || "phone lock" in lower || "screen band" in lower ->
@@ -493,8 +505,20 @@ class DeviceToolExecutor(
         val stat = StatFs(Environment.getDataDirectory().path)
         val availGb = (stat.availableBlocksLong * stat.blockSizeLong) / (1024L * 1024L * 1024L)
         val totalGb = (stat.blockCountLong * stat.blockSizeLong) / (1024L * 1024L * 1024L)
+        val hwDiag = sensorCore?.readFullHardwareDiagnostics().orEmpty()
         val time = SimpleDateFormat("EEE, MMM d yyyy HH:mm:ss", Locale.getDefault()).format(Date())
-        return "Device: ${t.deviceModel} | Battery: ${t.batteryPercent}% (${if (t.isCharging) "Charging" else "On Battery"}) | Storage: ${availGb}GB free / ${totalGb}GB | Network: ${t.networkType} | Accessibility Control: ${if (t.accessibilityActive) "Active" else "Not Enabled"} | Time: $time"
+        return buildString {
+            append("${t.deviceModel} | Battery: ${t.batteryPercent}% (${if (t.isCharging) "Charging" else "On Battery"})")
+            append(" | Storage: ${availGb}GB/${totalGb}GB | Network: ${t.networkType}")
+            if (hwDiag.isNotBlank()) append(" | $hwDiag")
+            append(" | Time: $time")
+        }
+    }
+
+    private fun buildMorningBriefing(): String {
+        val status = getDeviceStatus()
+        val tt = timetableEngine.formatTimetable()
+        return "Daily Robot Briefing:\n$status\n\nTimetable:\n$tt"
     }
 
     private fun readScreen(): String {

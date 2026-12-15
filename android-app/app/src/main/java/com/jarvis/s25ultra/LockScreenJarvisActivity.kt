@@ -121,6 +121,8 @@ class LockScreenJarvisActivity : ComponentActivity() {
                             state = state.jarvisState,
                             audioLevel = state.audioLevel,
                             onCoreTap = { viewModel.toggleVoiceInput() },
+                            sensorTiltX = state.sensorTiltX,
+                            sensorTiltY = state.sensorTiltY,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(360.dp)

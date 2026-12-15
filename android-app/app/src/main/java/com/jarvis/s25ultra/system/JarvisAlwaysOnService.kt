@@ -83,6 +83,7 @@ class JarvisAlwaysOnService : Service() {
     private lateinit var personalBrain: PersonalBrainEngine
     private lateinit var onDeviceLlm: OnDeviceLlmEngine
     private lateinit var toolExecutor: DeviceToolExecutor
+    private lateinit var sensorCore: RobotSensorCore
     private lateinit var aiClient: UnifiedAiClient
     private lateinit var voiceEngine: VoiceEngine
 
@@ -92,7 +93,8 @@ class JarvisAlwaysOnService : Service() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == Intent.ACTION_SCREEN_OFF) {
                 val cfg = configRepo.loadConfig()
-                if (cfg.lockScreenStandbyAnim) {
+                // Pocket guard: only launch OLED hologram if phone is NOT covered in pocket/face-down
+                if (cfg.lockScreenStandbyAnim && !sensorCore.snapshot.value.isCovered) {
                     wakeScreenAndLaunchLockHud("", silentStandby = true)
                 }
             }
@@ -112,7 +114,8 @@ class JarvisAlwaysOnService : Service() {
         configRepo = AiConfigRepository(this)
         personalBrain = PersonalBrainEngine(configRepo)
         onDeviceLlm = OnDeviceLlmEngine(this)
-        toolExecutor = DeviceToolExecutor(this, configRepo)
+        sensorCore = RobotSensorCore(this).apply { start() }
+        toolExecutor = DeviceToolExecutor(this, configRepo, sensorCore)
         aiClient = UnifiedAiClient(toolExecutor, configRepo, personalBrain, onDeviceLlm)
         voiceEngine = VoiceEngine(
             context = this,
@@ -526,9 +529,11 @@ class JarvisAlwaysOnService : Service() {
             .trim()
 
         if (!isScreenOn) {
+            sensorCore.pulseHaptic(30L, 190)
             wakeScreenAndLaunchLockHud(extractedCommand, silentStandby = false)
             handler.postDelayed({ startVadLoop() }, 5500L)
         } else {
+            sensorCore.pulseHaptic(24L, 160)
             // Execute directly over ANY open app without forcing MainActivity!
             if (extractedCommand.isNotBlank()) {
                 executeCommandInOverlay(extractedCommand)
@@ -706,6 +711,7 @@ class JarvisAlwaysOnService : Service() {
         destroyRecognizer()
         removeFloatingOverlay()
         removeSideGridOverlay()
+        sensorCore.stop()
         voiceEngine.release()
         serviceScope.cancel()
         runCatching {

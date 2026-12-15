@@ -26,6 +26,7 @@ import com.jarvis.s25ultra.model.MessageRole
 import com.jarvis.s25ultra.model.TimetableSlot
 import com.jarvis.s25ultra.system.DeviceToolExecutor
 import com.jarvis.s25ultra.system.JarvisAlwaysOnService
+import com.jarvis.s25ultra.system.RobotSensorCore
 import com.jarvis.s25ultra.voice.OwnerVoiceMatcher
 import com.jarvis.s25ultra.voice.VoiceEngine
 import kotlinx.coroutines.delay
@@ -53,7 +54,9 @@ data class JarvisUiState(
     val timetable: List<TimetableSlot> = emptyList(),
     val wakePhraseEnrolled: Boolean = false,
     val isEnrollingWakePhrase: Boolean = false,
-    val offlineModel: OfflineModelStatus = OfflineModelStatus()
+    val offlineModel: OfflineModelStatus = OfflineModelStatus(),
+    val sensorTiltX: Float = 0f,
+    val sensorTiltY: Float = 0f
 )
 
 class JarvisViewModel(application: Application) : AndroidViewModel(application) {
@@ -61,7 +64,8 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
     private val configRepository = AiConfigRepository(application)
     private val personalBrain = PersonalBrainEngine(configRepository)
     private val onDeviceLlm = OnDeviceLlmEngine(application)
-    private val toolExecutor = DeviceToolExecutor(application, configRepository)
+    private val sensorCore = RobotSensorCore(application)
+    private val toolExecutor = DeviceToolExecutor(application, configRepository, sensorCore)
     private val aiClient = UnifiedAiClient(toolExecutor, configRepository, personalBrain, onDeviceLlm)
 
     private val savedHistory = configRepository.loadConversationHistory()
@@ -142,6 +146,17 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         voiceEngine.updateVoiceProfile(cfg.femaleVoiceEnabled, cfg.voicePitch, cfg.voiceSpeed)
         if (cfg.alwaysOnWakeWord) {
             JarvisAlwaysOnService.start(getApplication())
+        }
+        viewModelScope.launch {
+            sensorCore.start(onShake = {
+                if (_uiState.value.jarvisState == JarvisState.IDLE && !_uiState.value.showBootOverlay) {
+                    sensorCore.pulseHaptic(28L, 180)
+                    toggleVoiceInput()
+                }
+            })
+            sensorCore.snapshot.collect { snap ->
+                _uiState.update { it.copy(sensorTiltX = snap.tiltX, sensorTiltY = snap.tiltY) }
+            }
         }
         viewModelScope.launch {
             onDeviceLlm.status.collect { modelStatus ->
@@ -300,6 +315,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
             }
             JarvisState.THINKING, JarvisState.EXECUTING -> Unit
             else -> {
+                sensorCore.pulseHaptic(22L, 150)
                 _uiState.update { it.copy(statusBanner = null) }
                 voiceEngine.startListening()
             }
@@ -501,6 +517,7 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     override fun onCleared() {
+        sensorCore.stop()
         voiceEngine.release()
         onDeviceLlm.close()
         super.onCleared()
