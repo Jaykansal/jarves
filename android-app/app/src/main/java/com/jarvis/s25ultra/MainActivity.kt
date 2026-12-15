@@ -12,6 +12,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -20,12 +21,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -102,6 +106,16 @@ class MainActivity : ComponentActivity() {
         handleWakeIntent(intent)
     }
 
+    override fun onResume() {
+        super.onResume()
+        JarvisAlwaysOnService.pauseMicForForeground(this)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        JarvisAlwaysOnService.resumeMicAfterForeground(this)
+    }
+
     private fun handleWakeIntent(intent: Intent?) {
         if (intent == null) return
         val cmd = intent.getStringExtra(JarvisAlwaysOnService.EXTRA_INITIAL_COMMAND).orEmpty()
@@ -116,6 +130,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun JarvisRootApp(viewModel: JarvisViewModel) {
     val state by viewModel.uiState.collectAsState()
@@ -124,6 +139,11 @@ private fun JarvisRootApp(viewModel: JarvisViewModel) {
     var showBrainVault by remember { mutableStateOf(false) }
     var inputText by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
+    val imeVisible = WindowInsets.isImeVisible
+    val avatarHeight by animateDpAsState(
+        targetValue = if (imeVisible) 105.dp else 230.dp,
+        label = "AvatarHeight"
+    )
 
     val permLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -159,7 +179,7 @@ private fun JarvisRootApp(viewModel: JarvisViewModel) {
         }
     }
 
-    LaunchedEffect(state.messages.size) {
+    LaunchedEffect(state.messages.size, imeVisible) {
         if (state.messages.isNotEmpty()) {
             listState.animateScrollToItem(state.messages.lastIndex)
         }
@@ -226,14 +246,15 @@ private fun JarvisRootApp(viewModel: JarvisViewModel) {
                     onOpenSettings = { showSettings = true }
                 )
 
-                // 2050 Holographic Cyber-Mecha Robot + Core HUD
+                // 2050 Holographic ENID Face + Core HUD (shrinks smoothly when keyboard opens)
                 CyberMechaHudCanvas(
                     state = state.jarvisState,
                     audioLevel = state.audioLevel,
                     onCoreTap = { viewModel.toggleVoiceInput() },
+                    compactMode = imeVisible,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(255.dp)
+                        .height(avatarHeight)
                 )
 
                 HolographicWaveformBar(
@@ -276,10 +297,12 @@ private fun JarvisRootApp(viewModel: JarvisViewModel) {
                     }
                 }
 
-                QuickCommandStrip(
-                    onCommandSelected = { prompt -> viewModel.sendMessage(prompt) },
-                    modifier = Modifier.padding(vertical = 6.dp)
-                )
+                if (!imeVisible) {
+                    QuickCommandStrip(
+                        onCommandSelected = { prompt -> viewModel.sendMessage(prompt) },
+                        modifier = Modifier.padding(vertical = 6.dp)
+                    )
+                }
 
                 if (state.pendingImageBase64 != null) {
                     Row(

@@ -85,13 +85,29 @@ class VoiceEngine(
     }
 
     fun startListening() {
+        val hasMic = androidx.core.content.ContextCompat.checkSelfPermission(
+            context,
+            android.Manifest.permission.RECORD_AUDIO
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!hasMic) {
+            onListeningError("Microphone permission allow karein pehle.")
+            return
+        }
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
             onListeningError("Speech recognition service unavailable on this device.")
             return
         }
+        com.jarvis.s25ultra.system.JarvisAlwaysOnService.pauseMicForForeground(context)
         stopSpeaking()
         destroyRecognizer()
 
+        scope.launch(Dispatchers.Main) {
+            delay(140)
+            launchRecognizerInternal()
+        }
+    }
+
+    private fun launchRecognizerInternal() {
         val recognizer = SpeechRecognizer.createSpeechRecognizer(context)
         speechRecognizer = recognizer
         recognizer.setRecognitionListener(object : RecognitionListener {
@@ -150,6 +166,9 @@ class VoiceEngine(
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, speechLocaleTag)
             putExtra("android.speech.extra.EXTRA_ADDITIONAL_LANGUAGES", arrayOf("hi-IN", "en-IN", "en-US"))
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 2500L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1800L)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
         }
         recognizer.startListening(intent)

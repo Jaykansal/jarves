@@ -41,8 +41,8 @@ class DeviceToolExecutor(
     private val configRepository: AiConfigRepository
 ) {
     private val httpClient = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
+        .connectTimeout(4, TimeUnit.SECONDS)
+        .readTimeout(5, TimeUnit.SECONDS)
         .build()
 
     fun readTelemetry(): DeviceTelemetry {

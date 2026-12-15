@@ -159,4 +159,9 @@ class LockScreenJarvisActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onStop() {
+        super.onStop()
+        JarvisAlwaysOnService.resumeMicAfterForeground(this)
+    }
 }

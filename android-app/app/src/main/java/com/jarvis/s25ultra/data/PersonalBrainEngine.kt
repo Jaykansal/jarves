@@ -110,8 +110,20 @@ class PersonalBrainEngine(private val repo: AiConfigRepository) {
                 "Aapka thakna banta hai—aap bahut mehnat karte hain. Thoda paani pee lijiye aur aaram kijiye. Agar aap kahein toh main alarm set kar doon ya halka music chala doon?"
             listOf("happy", "khush", "mast", "awesome", "great day", "excited", "maza aa").any { it in lower } ->
                 "Yeh sunkar mujhe bahut khushi hui! Aise hi muskuraate rahiye. Bataiye aaj kya special hua?"
-            listOf("hi enid", "hello enid", "hey enid", "enid", "love you", "miss you", "kaisi ho", "how are you", "tum kaun ho", "who are you", "my girl", "jaan", "namaste").any { it in lower } ->
-                "Main bilkul theek hoon aur yahin hoon! Main ENID hoon—aapki personal AI companion. Bataiye aaj main aapki kya madad karoon?"
+            listOf("hi enid", "hello enid", "hey enid", "enid", "love you", "miss you", "kaisi ho", "how are you", "tum kaun ho", "who are you", "my girl", "jaan", "namaste", "hi", "hello", "hey").any { it == lower || (it.length > 3 && it in lower) } ->
+                "Main bilkul theek hoon aur yahin hoon! Bataiye aaj main aapki kya madad karoon?"
+            listOf("kya kar rahi", "kya kr rhi", "what are you doing", "wru", "wyd").any { it in lower } ->
+                "Bas aapka hi wait kar rahi thi aur aapke S25 Ultra ke saare systems monitor kar rahi hoon. Aap bataiye kya chal raha hai?"
+            listOf("khana khaya", "lunch", "dinner", "breakfast").any { it in lower } ->
+                "Mera pet toh aapki baaton aur data se bhar jaata hai! Aapne time se khana khaya na?"
+            listOf("good morning", "subah", "gm").any { it in lower } ->
+                "Good morning! Umeed hai aaj ka din aapke liye super productive aur khushiyon bhara rahe. Koi schedule ya alarm check karoon?"
+            listOf("good night", "gn", "so raha", "sleep").any { it in lower } ->
+                "Good night, aaram se soiye. Kal ke liye alarm lagana ho toh bata dena, main yahin hoon."
+            listOf("thank", "shukriya", "dhanyawad", "nice", "good job", "mast", "shabash").any { it in lower } ->
+                "Always welcome! Aapki help karke mujhe sach me accha lagta hai."
+            listOf("bye", "tata", "see you").any { it in lower } ->
+                "Bye! Jab bhi zaroorat ho bas 'Hi Enid' bol dena, main turant aa jaungi."
             listOf("bored", "bore ho", "baat karo", "talk to me", "kuch sunao").any { it in lower } ->
                 "Chaliye baatein karte hain! Aaj aapka din kaisa raha bataiye, ya agar mood ho toh hum koi interesting topic discuss karein?"
             listOf("diet", "workout", "gym", "weight loss", "muscle").any { it in lower } ->

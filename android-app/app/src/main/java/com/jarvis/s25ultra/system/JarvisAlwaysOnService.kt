@@ -55,6 +55,8 @@ class JarvisAlwaysOnService : Service() {
     private var vadThread: Thread? = null
     @Volatile
     private var vadActive = false
+    @Volatile
+    private var micPausedForForeground = false
     private lateinit var configRepo: AiConfigRepository
 
     override fun onCreate() {
@@ -79,9 +81,27 @@ class JarvisAlwaysOnService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            stopSelf()
-            return START_NOT_STICKY
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            ACTION_PAUSE_MIC -> {
+                micPausedForForeground = true
+                vadActive = false
+                vadThread?.interrupt()
+                handler.removeCallbacksAndMessages(null)
+                destroyRecognizer()
+                return START_STICKY
+            }
+            ACTION_RESUME_MIC -> {
+                micPausedForForeground = false
+                attachSideGridOverlayIfAllowed()
+                if (!vadActive) {
+                    handler.postDelayed({ startVadLoop() }, 300L)
+                }
+                return START_STICKY
+            }
         }
         attachSideGridOverlayIfAllowed()
         return START_STICKY
@@ -138,7 +158,7 @@ class JarvisAlwaysOnService : Service() {
 
     @SuppressLint("MissingPermission")
     private fun startVadLoop() {
-        if (!isRunning || vadActive) return
+        if (!isRunning || vadActive || micPausedForForeground) return
         val hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         if (!hasMic) return
 
@@ -198,7 +218,7 @@ class JarvisAlwaysOnService : Service() {
                 runCatching { recorder?.release() }
             }
 
-            if (isRunning) {
+            if (isRunning && !micPausedForForeground) {
                 handler.post { startPassiveWakeListen() }
             }
         }.apply {
@@ -209,7 +229,7 @@ class JarvisAlwaysOnService : Service() {
     }
 
     private fun startPassiveWakeListen() {
-        if (!isRunning) return
+        if (!isRunning || micPausedForForeground) return
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             handler.postDelayed({ startVadLoop() }, 2000L)
             return
@@ -409,6 +429,8 @@ class JarvisAlwaysOnService : Service() {
         private const val NOTIF_ID = 2050
         private const val WAKE_NOTIF_ID = 2051
         const val ACTION_STOP = "com.jarvis.s25ultra.STOP_ALWAYS_ON"
+        const val ACTION_PAUSE_MIC = "com.jarvis.s25ultra.PAUSE_MIC"
+        const val ACTION_RESUME_MIC = "com.jarvis.s25ultra.RESUME_MIC"
         const val EXTRA_VOICE_WAKE = "extra_voice_wake"
         const val EXTRA_INITIAL_COMMAND = "extra_initial_command"
 
@@ -427,6 +449,20 @@ class JarvisAlwaysOnService : Service() {
                 context.startForegroundService(intent)
             } else {
                 context.startService(intent)
+            }
+        }
+
+        fun pauseMicForForeground(context: Context) {
+            if (!isServiceActive) return
+            runCatching {
+                context.startService(Intent(context, JarvisAlwaysOnService::class.java).setAction(ACTION_PAUSE_MIC))
+            }
+        }
+
+        fun resumeMicAfterForeground(context: Context) {
+            if (!isServiceActive) return
+            runCatching {
+                context.startService(Intent(context, JarvisAlwaysOnService::class.java).setAction(ACTION_RESUME_MIC))
             }
         }
 
