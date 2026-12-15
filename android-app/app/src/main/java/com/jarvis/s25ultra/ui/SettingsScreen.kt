@@ -390,6 +390,28 @@ fun SettingsScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
+                Text("Off-Screen E.N.I.D. Hologram Animation", color = JarvisColors.TextPrimary, fontWeight = FontWeight.Medium)
+                Text("Shows E.N.I.D. OLED animation automatically when screen locks/off", color = JarvisColors.TextSecondary, fontSize = 12.sp)
+            }
+            Switch(
+                checked = draft.lockScreenStandbyAnim,
+                onCheckedChange = { draft = draft.copy(lockScreenStandbyAnim = it) },
+                colors = SwitchDefaults.colors(checkedThumbColor = JarvisColors.VoidBlack, checkedTrackColor = JarvisColors.ArcCyan)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(JarvisColors.PanelDark)
+                .border(1.dp, JarvisColors.PanelBorder, RoundedCornerShape(14.dp))
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text("Jay Voice Calibration", color = JarvisColors.TextPrimary, fontWeight = FontWeight.Medium)
                 Text(
                     if (ownerVoiceEnrolled) "Voice signature calibrated for Jay"

@@ -64,7 +64,8 @@ data class AiConfig(
     val wakeWordPhrase: String = "enid",
     val femaleVoiceEnabled: Boolean = true,
     val voicePitch: Float = 1.08f,
-    val voiceSpeed: Float = 0.99f
+    val voiceSpeed: Float = 0.99f,
+    val lockScreenStandbyAnim: Boolean = true
 ) {
     companion object {
         const val DEFAULT_JARVIS_PERSONA =

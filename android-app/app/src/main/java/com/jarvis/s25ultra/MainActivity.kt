@@ -63,6 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -196,7 +197,15 @@ private fun JarvisRootApp(viewModel: JarvisViewModel) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(JarvisColors.VoidBlack)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color(0xFF020612),
+                        Color(0xFF060E24),
+                        Color(0xFF02050E)
+                    )
+                )
+            )
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()
@@ -346,16 +355,26 @@ private fun JarvisRootApp(viewModel: JarvisViewModel) {
                 }
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(Color(0xDD081022))
+                        .border(
+                            1.dp,
+                            Brush.horizontalGradient(
+                                listOf(JarvisColors.ArcCyan.copy(alpha = 0.5f), JarvisColors.NeuralViolet.copy(alpha = 0.5f))
+                            ),
+                            RoundedCornerShape(28.dp)
+                        )
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(
                         onClick = { cameraPreviewLauncher.launch(null) },
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(40.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF0E172A))
-                            .border(1.dp, JarvisColors.PanelBorder, CircleShape)
+                            .background(Color(0xFF101C36))
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.CameraAlt,
@@ -364,14 +383,14 @@ private fun JarvisRootApp(viewModel: JarvisViewModel) {
                         )
                     }
 
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
 
                     OutlinedTextField(
                         value = inputText,
                         onValueChange = { inputText = it },
                         placeholder = {
                             Text(
-                                "Ask anything or command S25 Ultra...",
+                                "Talk to ENID or command S25 Ultra...",
                                 color = JarvisColors.TextSecondary,
                                 fontSize = 13.sp
                             )
@@ -387,19 +406,18 @@ private fun JarvisRootApp(viewModel: JarvisViewModel) {
                             }
                         ),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = JarvisColors.ArcCyan,
-                            unfocusedBorderColor = JarvisColors.PanelBorder,
+                            focusedBorderColor = Color.Transparent,
+                            unfocusedBorderColor = Color.Transparent,
                             focusedTextColor = JarvisColors.TextPrimary,
                             unfocusedTextColor = JarvisColors.TextPrimary,
                             cursorColor = JarvisColors.ArcCyan,
-                            focusedContainerColor = Color(0xCC090F1E),
-                            unfocusedContainerColor = Color(0xCC090F1E)
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent
                         ),
-                        shape = RoundedCornerShape(24.dp),
                         modifier = Modifier.weight(1f)
                     )
 
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
 
                     val isListeningOrSpeaking =
                         state.jarvisState == JarvisState.LISTENING || state.jarvisState == JarvisState.SPEAKING
@@ -414,10 +432,16 @@ private fun JarvisRootApp(viewModel: JarvisViewModel) {
                             }
                         },
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(44.dp)
                             .clip(CircleShape)
                             .background(
-                                if (isListeningOrSpeaking) JarvisColors.CrimsonAlert else JarvisColors.ArcCyan
+                                Brush.linearGradient(
+                                    colors = if (isListeningOrSpeaking) {
+                                        listOf(JarvisColors.CrimsonAlert, Color(0xFFEC4899))
+                                    } else {
+                                        listOf(JarvisColors.ArcCyan, JarvisColors.NeuralViolet)
+                                    }
+                                )
                             )
                     ) {
                         Icon(
@@ -427,7 +451,7 @@ private fun JarvisRootApp(viewModel: JarvisViewModel) {
                                 else -> Icons.Rounded.Mic
                             },
                             contentDescription = "Send or Voice",
-                            tint = JarvisColors.VoidBlack
+                            tint = Color.White
                         )
                     }
                 }

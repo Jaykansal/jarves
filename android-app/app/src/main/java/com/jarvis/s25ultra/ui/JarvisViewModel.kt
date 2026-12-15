@@ -203,9 +203,9 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun dismissBootOverlay() {
+    fun dismissBootOverlay(speakGreeting: Boolean = true) {
         _uiState.update { it.copy(showBootOverlay = false) }
-        if (_uiState.value.config.autoSpeak) {
+        if (speakGreeting && _uiState.value.config.autoSpeak) {
             voiceEngine.speak("Hi Jay, ENID online hai.")
         }
     }

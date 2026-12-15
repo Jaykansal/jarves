@@ -86,9 +86,13 @@ fun HudTelemetryBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(JarvisColors.PanelDark)
-            .border(1.dp, JarvisColors.PanelBorder, RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(20.dp))
+            .background(
+                Brush.horizontalGradient(
+                    colors = listOf(Color(0xDD0A1428), Color(0xDD111632), Color(0xDD0A1428))
+                )
+            )
+            .border(1.dp, Brush.horizontalGradient(listOf(JarvisColors.ArcCyan.copy(alpha = 0.55f), JarvisColors.NeuralViolet.copy(alpha = 0.55f))), RoundedCornerShape(20.dp))
             .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -208,17 +212,17 @@ fun AnimatedMessageCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth(if (message.role == MessageRole.TOOL) 0.96f else 0.88f)
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(18.dp))
                     .background(
                         Brush.linearGradient(
                             colors = listOf(
-                                accent.copy(alpha = 0.14f),
-                                Color(0xCC090F1E)
+                                accent.copy(alpha = 0.18f),
+                                Color(0xE0070D1D)
                             )
                         )
                     )
-                    .border(1.dp, accent.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
-                    .padding(horizontal = 13.dp, vertical = 10.dp)
+                    .border(1.dp, accent.copy(alpha = 0.52f), RoundedCornerShape(18.dp))
+                    .padding(horizontal = 14.dp, vertical = 11.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -282,13 +286,13 @@ fun QuickCommandStrip(
 ) {
     val commands = remember {
         listOf(
+            "Timetable" to "Mera timetable dikhao",
             "Flashlight ON" to "Turn on my flashlight",
-            "Device Status" to "Check my S25 Ultra battery, network and time",
+            "Device Status" to "Check my S25 Ultra battery, storage and time",
             "Open Camera" to "Open the camera app",
             "5m Timer" to "Set a timer for 5 minutes",
-            "Open YouTube" to "Open YouTube",
-            "Live News" to "Search the web for today's top tech news",
-            "Screenshot" to "Take a screenshot"
+            "Screenshot" to "Take a screenshot",
+            "Live News" to "Search the web for today's top tech news"
         )
     }
 

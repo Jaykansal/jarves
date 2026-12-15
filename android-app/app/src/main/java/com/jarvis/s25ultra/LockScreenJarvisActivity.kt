@@ -67,16 +67,17 @@ class LockScreenJarvisActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         val initialCommand = intent.getStringExtra(JarvisAlwaysOnService.EXTRA_INITIAL_COMMAND).orEmpty()
+        val silentStandby = intent.getBooleanExtra(JarvisAlwaysOnService.EXTRA_SILENT_STANDBY, false)
 
         setContent {
             JarvisTheme {
                 val state by viewModel.uiState.collectAsState()
 
                 LaunchedEffect(Unit) {
-                    viewModel.dismissBootOverlay()
+                    viewModel.dismissBootOverlay(speakGreeting = false)
                     if (initialCommand.isNotBlank()) {
                         viewModel.sendMessage(initialCommand)
-                    } else {
+                    } else if (!silentStandby) {
                         viewModel.greetJaySirAndListen()
                     }
                 }

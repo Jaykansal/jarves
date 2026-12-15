@@ -3,18 +3,45 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Deep obsidian backdrop -->
     <path
-        android:fillColor="#030712"
+        android:fillColor="#020612"
         android:pathData="M0,0h108v108h-108z" />
+    <!-- Outer orbital halo -->
     <path
-        android:pathData="M54,20a34,34 0,1 1,0 68a34,34 0,1 1,0 -68"
-        android:strokeWidth="3.5"
+        android:pathData="M54,14 A40,40 0 1,1 53.9,14 Z"
+        android:strokeWidth="2.2"
         android:strokeColor="#00F0FF" />
+    <!-- Secondary violet accent arc -->
     <path
-        android:pathData="M54,30a24,24 0,1 1,0 48a24,24 0,1 1,0 -48"
-        android:strokeWidth="2.5"
-        android:strokeColor="#38BDF8" />
+        android:pathData="M24,54 A30,30 0 0,1 84,54"
+        android:strokeWidth="2.0"
+        android:strokeColor="#A855F7" />
+    <!-- Sculpted cybernetic face silhouette -->
     <path
-        android:fillColor="#00F0FF"
-        android:pathData="M54,42a12,12 0,1 1,0 24a12,12 0,1 1,0 -24" />
+        android:fillColor="#0B162C"
+        android:pathData="M54,25 C67,25 73,37 71,52 C69,64 60,76 54,78 C48,76 39,64 37,52 C35,37 41,25 54,25 Z"
+        android:strokeWidth="2.4"
+        android:strokeColor="#00F0FF" />
+    <!-- Forehead neural crest -->
+    <path
+        android:fillColor="#A855F7"
+        android:pathData="M54,30 L57,36 L54,40 L51,36 Z" />
+    <!-- Twin luminous cyber-eyes -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M41,49 Q46,45 50,49 Q46,52 41,49 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M58,49 Q62,45 67,49 Q62,52 58,49 Z" />
+    <!-- Voice resonance smile curve -->
+    <path
+        android:pathData="M47,63 Q54,67 61,63"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:strokeColor="#00F0FF" />
+    <!-- Collar core dot -->
+    <path
+        android:fillColor="#EC4899"
+        android:pathData="M54,83m-3.5,0a3.5,3.5 0,1 1,7 0a3.5,3.5 0,1 1,-7 0" />
 </vector>

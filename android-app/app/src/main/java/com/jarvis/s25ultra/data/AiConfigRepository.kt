@@ -55,7 +55,8 @@ class AiConfigRepository(private val context: Context) {
             wakeWordPhrase = prefs.getString("wake_word_phrase", "enid") ?: "enid",
             femaleVoiceEnabled = prefs.getBoolean("female_voice_enabled", true),
             voicePitch = prefs.getFloat("voice_pitch", 1.08f),
-            voiceSpeed = prefs.getFloat("voice_speed", 0.99f)
+            voiceSpeed = prefs.getFloat("voice_speed", 0.99f),
+            lockScreenStandbyAnim = prefs.getBoolean("lock_screen_standby_anim", true)
         )
     }
 
@@ -86,6 +87,7 @@ class AiConfigRepository(private val context: Context) {
             .putBoolean("female_voice_enabled", config.femaleVoiceEnabled)
             .putFloat("voice_pitch", config.voicePitch.coerceIn(0.75f, 1.65f))
             .putFloat("voice_speed", config.voiceSpeed.coerceIn(0.75f, 1.45f))
+            .putBoolean("lock_screen_standby_anim", config.lockScreenStandbyAnim)
             .apply()
     }
 
