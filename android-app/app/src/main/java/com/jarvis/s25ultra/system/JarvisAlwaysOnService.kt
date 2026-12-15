@@ -57,6 +57,8 @@ class JarvisAlwaysOnService : Service() {
     private var vadActive = false
     @Volatile
     private var micPausedForForeground = false
+    @Volatile
+    private var lastWakeTimeMs = 0L
     private lateinit var configRepo: AiConfigRepository
 
     override fun onCreate() {
@@ -200,10 +202,10 @@ class JarvisAlwaysOnService : Service() {
                         sumSq += s * s
                     }
                     val rms = sqrt(sumSq / read)
-                    if (rms > 650.0) {
+                    if (rms > 1100.0) {
                         speechFrames++
-                        if (speechFrames >= 2) {
-                            // Voice activity detected: release AudioRecord briefly and run SpeechRecognizer
+                        if (speechFrames >= 4) {
+                            // Clear speech energy detected: release AudioRecord briefly and run SpeechRecognizer
                             vadActive = false
                             break
                         }
@@ -258,7 +260,7 @@ class JarvisAlwaysOnService : Service() {
 
             override fun onPartialResults(partialResults: Bundle?) {
                 val text = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                if (containsWakeWord(text, cfg.wakeWordPhrase)) {
+                if (Regex("\\b(hi|hey|ok|hello)\\s+(enid|एनिड|एनीड)\\b", RegexOption.IGNORE_CASE).containsMatchIn(text)) {
                     handleHeardPhrase(text, cfg.wakeWordPhrase)
                 }
             }
@@ -278,15 +280,10 @@ class JarvisAlwaysOnService : Service() {
     }
 
     private fun containsWakeWord(text: String, wakePhrase: String): Boolean {
-        val lower = text.lowercase()
-        val target = wakePhrase.lowercase().ifBlank { "enid" }
-        return target in lower ||
-            "enid" in lower ||
-            "anid" in lower ||
-            "ened" in lower ||
-            "inid" in lower ||
-            "एनिड" in text ||
-            "एनीड" in text
+        val target = wakePhrase.trim().lowercase().ifBlank { "enid" }
+        val escaped = Regex.escape(target)
+        val exactWakeRx = Regex("(?:^|\\s|[,.!?])(?:$escaped|enid|एनिड|एनीड)(?:$|\\s|[,.!?])", RegexOption.IGNORE_CASE)
+        return exactWakeRx.containsMatchIn(text)
     }
 
     private fun handleHeardPhrase(text: String, wakePhrase: String) {
@@ -296,11 +293,19 @@ class JarvisAlwaysOnService : Service() {
             return
         }
 
+        val now = System.currentTimeMillis()
+        if (now - lastWakeTimeMs < 6000L) {
+            destroyRecognizer()
+            handler.postDelayed({ startVadLoop() }, 1000L)
+            return
+        }
+        lastWakeTimeMs = now
+
         destroyRecognizer()
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         val isScreenOn = pm.isInteractive
         val extractedCommand = text
-            .replace(Regex("(?i)(hey|hi|ok|hello)?\\s*(enid|anid|ened|inid|एनिड|एनीड)"), "")
+            .replace(Regex("(?i)\\b(hey|hi|ok|hello)?\\s*(enid|एनिड|एनीड)\\b"), "")
             .trim()
 
         if (!isScreenOn) {
