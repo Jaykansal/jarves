@@ -284,6 +284,31 @@ private fun JarvisRootApp(viewModel: JarvisViewModel) {
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
 
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    val liveOn = state.config.continuousListening
+                    Text(
+                        text = if (liveOn) "● LIVE HANDS-FREE VOICE: ON" else "○ TAP FOR LIVE HANDS-FREE VOICE",
+                        color = if (liveOn) JarvisColors.EmeraldSpeak else JarvisColors.ArcCyan,
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (liveOn) Color(0x3310B981) else Color(0xFF0C162B))
+                            .border(
+                                1.dp,
+                                if (liveOn) JarvisColors.EmeraldSpeak else JarvisColors.ArcCyan.copy(alpha = 0.4f),
+                                RoundedCornerShape(14.dp)
+                            )
+                            .clickable { viewModel.toggleContinuousLiveVoice() }
+                            .padding(horizontal = 12.dp, vertical = 5.dp)
+                    )
+                }
+
                 AnimatedVisibility(
                     visible = state.liveTranscript.isNotBlank() || !state.statusBanner.isNullOrBlank(),
                     enter = fadeIn(),

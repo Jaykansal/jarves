@@ -399,9 +399,9 @@ class JarvisAlwaysOnService : Service() {
                             vadActive = false
                             break
                         }
-                    } else if (rms > 880.0) {
+                    } else if (rms > 650.0) {
                         speechFrames++
-                        if (speechFrames >= 3) {
+                        if (speechFrames >= 2) {
                             if (screenOff && wakeProfile != null) {
                                 capturingOffline = true
                                 offScreenPos = 0
@@ -409,7 +409,7 @@ class JarvisAlwaysOnService : Service() {
                                 System.arraycopy(buffer, 0, offScreenBuf, 0, copyLen)
                                 offScreenPos = copyLen
                             } else {
-                                // Screen is ON (in another app) or no offline print yet: hand off to SpeechRecognizer in 150ms!
+                                // Hand off to SpeechRecognizer in 100ms!
                                 vadActive = false
                                 break
                             }
@@ -498,8 +498,8 @@ class JarvisAlwaysOnService : Service() {
     private fun containsWakeWord(text: String, wakePhrase: String): Boolean {
         val target = wakePhrase.trim().lowercase().ifBlank { "enid" }
         val escaped = Regex.escape(target)
-        val exactRx = Regex("(?:^|\\s|[,.!?])(?:$escaped|enid|एनिड|एनीड|इनिड)(?:$|\\s|[,.!?])", RegexOption.IGNORE_CASE)
-        val greetingPhoneticRx = Regex("\\b(?:hi|hey|hello|ok)\\s+(?:enid|unit|need|in it|anid|ened|annied|he need)\\b", RegexOption.IGNORE_CASE)
+        val exactRx = Regex("(?:^|\\s|[,.!?])(?:$escaped|enid|anid|inid|innit|e need|एनिड|एनीड|इनिड|ऐनिड)(?:$|\\s|[,.!?])", RegexOption.IGNORE_CASE)
+        val greetingPhoneticRx = Regex("\\b(?:hi|hey|hello|ok)\\s+(?:enid|unit|need|in it|anid|ened|annied|he need|i need|e need)\\b", RegexOption.IGNORE_CASE)
         return exactRx.containsMatchIn(text) || greetingPhoneticRx.containsMatchIn(text)
     }
 
@@ -522,7 +522,7 @@ class JarvisAlwaysOnService : Service() {
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         val isScreenOn = pm.isInteractive
         val extractedCommand = text
-            .replace(Regex("(?i)\\b(hey|hi|ok|hello)?\\s*(enid|unit|need|in it|anid|ened|annied|एनिड|एनीड|इनिड)\\b"), "")
+            .replace(Regex("(?i)\\b(hey|hi|ok|hello)?\\s*(enid|unit|need|in it|anid|ened|annied|inid|innit|e need|एनिड|एनीड|इनिड|ऐनिड)\\b"), "")
             .trim()
 
         if (!isScreenOn) {

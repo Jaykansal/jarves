@@ -141,6 +141,8 @@ class PersonalBrainEngine(private val repo: AiConfigRepository) {
                     "html" in lower -> "Simple HTML template:\n```html\n<!DOCTYPE html><html><body><h1>Hello</h1></body></html>\n```"
                     else -> "Main coding me help kar sakti hoon—bataiye kis language aur kis feature ka code chahiye?"
                 }
+            update.newlyRemembered.isNotEmpty() ->
+                "Accha, maine yeh baat yaad rakh li hai! Aise hi apne baare me sab batate raha karo."
             else -> null
         }
     }
@@ -165,20 +167,22 @@ class PersonalBrainEngine(private val repo: AiConfigRepository) {
         val patterns = listOf(
             Regex("(?i)(?:remember that|yaad rakhna ki|yaad rakhna|yaad rakh)\\s+(.+)"),
             Regex("(?i)(?:my name is|mera naam)\\s+([\\p{L}0-9_ ]{2,35})"),
-            Regex("(?i)(?:i like|i love|mujhe pasand hai|mujhe .* pasand)\\s+(.+)"),
+            Regex("(?i)(?:i like|i love|mujhe pasand hai|mujhe .* pasand|acchi lagti|accha lagta)\\s+(.+)"),
             Regex("(?i)(?:i hate|i dislike|mujhe pasand nahi|nafrat)\\s+(.+)"),
             Regex("(?i)(?:my birthday is|mera birthday)\\s+(.+)"),
-            Regex("(?i)(?:my favorite|mera favourite|mera pasandida)\\s+(.+)"),
-            Regex("(?i)(?:kal mera|tomorrow i have|my goal is|mera sapna)\\s+(.+)"),
+            Regex("(?i)(?:my favorite|my fav|mera favourite|mera fav|mera pasandida)\\s+(.+)"),
+            Regex("(?i)(?:kal mera|kal meri|aaj mera|tomorrow i have|my goal is|mera sapna|mera exam|meri meeting)\\s+(.+)"),
             Regex("(?i)(?:i live in|main .* rehta|my city is)\\s+(.+)"),
             Regex("(?i)(?:i wake up at|main .* uthta|i sleep at|main .* sota)\\s+(.+)"),
-            Regex("(?i)(?:my college|mera college|my work|mera kaam|my branch)\\s+(.+)")
+            Regex("(?i)(?:my college|mera college|my work|mera kaam|my branch|main .* padhta|main .* kar raha)\\s+(.+)")
         )
 
+        var matchedSpecific = false
         patterns.forEachIndexed { idx, rx ->
             val m = rx.find(original) ?: return@forEachIndexed
-            val captured = m.groupValues.getOrNull(1)?.trim()?.take(160).orEmpty()
+            val captured = m.groupValues.getOrNull(1)?.trim()?.take(180).orEmpty()
             if (captured.length < 2) return@forEachIndexed
+            matchedSpecific = true
             val (key, cat, imp) = when (idx) {
                 0 -> Triple("Important Note", MemoryCategory.PERSONAL, 5)
                 1 -> Triple("Name", MemoryCategory.PERSONAL, 5)
@@ -186,28 +190,33 @@ class PersonalBrainEngine(private val repo: AiConfigRepository) {
                 3 -> Triple("Dislikes", MemoryCategory.PREFERENCE, 4)
                 4 -> Triple("Birthday", MemoryCategory.PERSONAL, 5)
                 5 -> Triple("Favourite", MemoryCategory.PREFERENCE, 4)
-                6 -> Triple("Plan / Goal", MemoryCategory.GOAL, 4)
+                6 -> Triple("Plan / Event", MemoryCategory.GOAL, 4)
                 7 -> Triple("City / Home", MemoryCategory.PERSONAL, 4)
                 8 -> Triple("Daily Routine", MemoryCategory.PERSONAL, 4)
                 else -> Triple("Work / Study", MemoryCategory.PERSONAL, 4)
             }
-            val uniqueKey = if (idx in listOf(0, 6, 8)) "$key (${System.currentTimeMillis() % 1000})" else key
+            val uniqueKey = if (idx in listOf(0, 6, 8)) "$key (${System.currentTimeMillis() % 10000})" else key
             repo.saveMemoryFact(uniqueKey, captured, cat, imp)
             out.add("$uniqueKey: $captured")
         }
 
-        if (("feel " in lower || "lag raha" in lower || "best friend" in lower || "friend" in lower ||
-                "mummy" in lower || "papa" in lower || "bhai" in lower || "behen" in lower ||
-                "crush" in lower || "secret" in lower || "promise" in lower) &&
-            original.length in 10..220
-        ) {
-            val cat = if (listOf("friend", "mummy", "papa", "bhai", "behen", "crush").any { it in lower }) {
-                MemoryCategory.PEOPLE
-            } else {
-                MemoryCategory.EMOTION
+        // Continuously remember personal statements about Jay ("main ...", "mera ...", "meri ...", "mujhe ...", "my ...", "i am ...")
+        val isQuestion = "?" in original || listOf("kya hai", "kaun", "kaise", "what is", "who is", "open ", "call ").any { it in lower }
+        val isPersonalStatement = !isQuestion && original.length in 10..240 && listOf(
+            "main ", "mera ", "meri ", "mere ", "mujhe ", "my ", "i am ", "i'm ", "i have ",
+            "feel ", "lag raha", "friend", "mummy", "papa", "bhai", "behen", "crush", "secret", "promise"
+        ).any { lower.startsWith(it) || " $it" in lower }
+
+        if (!matchedSpecific && isPersonalStatement) {
+            val cat = when {
+                listOf("friend", "mummy", "papa", "bhai", "behen", "crush", "sir", "ma'am").any { it in lower } -> MemoryCategory.PEOPLE
+                listOf("feel", "lag raha", "mood", "happy", "sad", "tired", "tension").any { it in lower } -> MemoryCategory.EMOTION
+                listOf("like", "love", "fav", "pasand").any { it in lower } -> MemoryCategory.PREFERENCE
+                listOf("goal", "plan", "kal ", "exam", "meeting", "banunga").any { it in lower } -> MemoryCategory.GOAL
+                else -> MemoryCategory.PERSONAL
             }
-            val key = "Talk (${cat.label} #${System.currentTimeMillis() % 1000})"
-            repo.saveMemoryFact(key, original.take(160), cat, 4)
+            val key = "${cat.label} (${System.currentTimeMillis() % 10000})"
+            repo.saveMemoryFact(key, original.take(180), cat, 4)
             out.add(original.take(60))
         }
     }

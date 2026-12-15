@@ -270,6 +270,24 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun toggleContinuousLiveVoice() {
+        val next = !_uiState.value.config.continuousListening
+        val updated = _uiState.value.config.copy(continuousListening = next)
+        configRepository.saveConfig(updated)
+        _uiState.update {
+            it.copy(
+                config = updated,
+                statusBanner = if (next) "Live Voice Mode ON — bolo, main sun rahi hoon!" else "Live Voice Mode paused."
+            )
+        }
+        if (next && _uiState.value.jarvisState == JarvisState.IDLE) {
+            voiceEngine.startListening()
+        } else if (!next && _uiState.value.jarvisState == JarvisState.LISTENING) {
+            voiceEngine.stopListening()
+            _uiState.update { it.copy(jarvisState = JarvisState.IDLE) }
+        }
+    }
+
     fun toggleVoiceInput() {
         when (_uiState.value.jarvisState) {
             JarvisState.LISTENING -> {

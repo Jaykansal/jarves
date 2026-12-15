@@ -204,12 +204,12 @@ class DeviceToolExecutor(
             }
         }
 
-        // Dynamic call by number or contact name
-        Regex("^(?:call|dial|phone lagao|call karo)\\s+(.+)$", RegexOption.IGNORE_CASE).find(original)?.let { m ->
-            val target = m.groupValues[1].trim()
+        // Dynamic call by number or contact name (English + Hinglish + Hindi)
+        Regex("^(?:please\\s+|can you\\s+)?(?:call|dial|ring|phone lagao|phone karo|call karo|call krdo|call laga do)\\s+(.+)$", RegexOption.IGNORE_CASE).find(original)?.let { m ->
+            val target = m.groupValues[1].replace(Regex("(?i)\\b(ko|please)\\b$"), "").trim()
             return callByNameOrNumber(target)
         }
-        Regex("^(.+?)\\s+ko\\s+call\\s+(?:karo|lagao)$", RegexOption.IGNORE_CASE).find(original)?.let { m ->
+        Regex("^(.+?)\\s+ko\\s+(?:call|phone)\\s+(?:karo|krdo|lagao|laga do|karna)$", RegexOption.IGNORE_CASE).find(original)?.let { m ->
             val target = m.groupValues[1].trim()
             return callByNameOrNumber(target)
         }
