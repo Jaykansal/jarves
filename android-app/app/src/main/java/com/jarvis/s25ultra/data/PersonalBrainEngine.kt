@@ -94,6 +94,11 @@ class PersonalBrainEngine(private val repo: AiConfigRepository) {
             return "Maine yeh apni memory me save kar liya hai (${update.newlyRemembered.joinToString("; ")}). Ab main isse kabhi nahi bhoolungi."
         }
 
+        // Creator identity query
+        if (listOf("creator", "created you", "made you", "built you", "developer", "owner", "boss", "kisne banaya", "banaya hai", "tumhara malik", "malik kaun").any { it in lower }) {
+            return "Mujhe Mr. Jay Kansal ne banaya hai — woh mere creator hain."
+        }
+
         // Personal emotional & companion talks (caring, attentive, slightly playful, never claims to be GF explicitly)
         return when {
             listOf("time", "samay", "kitne baje", "date", "aaj kaun sa din", "tarikh").any { it in lower } -> {

@@ -12,8 +12,8 @@ android {
         applicationId = "com.jarvis.s25ultra"
         minSdk = 28
         targetSdk = 35
-        versionCode = 9
-        versionName = "3.1.0"
+        versionCode = 10
+        versionName = "3.2.0"
         ndk {
             abiFilters += listOf("arm64-v8a")
         }

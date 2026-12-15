@@ -788,6 +788,11 @@
 
       const lower = prompt.toLowerCase();
       if (cfg.provider === 'independent' || !cfg.apiKey) {
+        if (/(creator|created you|made you|built you|developer|owner|kisne banaya|banaya hai|malik)/i.test(lower)) {
+          const reply = 'Mujhe Mr. Jay Kansal ne banaya hai — woh mere creator hain.';
+          history.push({ role: 'model', text: reply }); persistBrain();
+          addMessage('jarvis', reply); speak(reply); return;
+        }
         if (lower.includes('kya yaad') || lower.includes('what do you remember') || lower.includes('mere baare')) {
           const reply = memories.length
             ? `Hi Jay Sir, mujhe aapke baare me yeh yaad hai: ${memories.slice(0, 5).map(m => m.key + ': ' + m.value).join(', ')}.`

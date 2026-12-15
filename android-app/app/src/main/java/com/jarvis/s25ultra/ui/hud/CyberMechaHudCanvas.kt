@@ -19,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -124,6 +125,10 @@ fun CyberMechaHudCanvas(
     }
     val shockwaves = remember { mutableStateListOf<EnidShockwave>() }
     var time by remember { mutableFloatStateOf(0f) }
+    var pointerOffsetNorm by remember { mutableStateOf(Offset.Zero) }
+
+    val smoothLookX by animateFloatAsState(pointerOffsetNorm.x, spring(Spring.DampingRatioLowBouncy), label = "LookX")
+    val smoothLookY by animateFloatAsState(pointerOffsetNorm.y, spring(Spring.DampingRatioLowBouncy), label = "LookY")
 
     LaunchedEffect(state) { shockwaves.add(EnidShockwave(0f)) }
 
@@ -158,7 +163,10 @@ fun CyberMechaHudCanvas(
 
     Box(
         modifier = modifier.pointerInput(Unit) {
-            detectTapGestures(onTap = {
+            detectTapGestures(onTap = { tapPos ->
+                val nx = ((tapPos.x / size.width.toFloat()) - 0.5f) * 2f
+                val ny = ((tapPos.y / size.height.toFloat()) - 0.5f) * 2f
+                pointerOffsetNorm = Offset(nx.coerceIn(-1f, 1f), ny.coerceIn(-1f, 1f))
                 shockwaves.add(EnidShockwave(0f))
                 onCoreTap()
             })
@@ -227,14 +235,15 @@ fun CyberMechaHudCanvas(
                 )
             }
 
-            // Sleek 2050 Holographic Companion Visage (ENID)
+            // Sleek 2050 Real-Time Interactive Robot Visage (ENID)
             drawEnidHologramFace(
                 center = center,
                 scaleR = baseR * 0.66f,
                 accent = coreColor,
                 time = time,
                 audio = smoothedAudio,
-                state = state
+                state = state,
+                lookNorm = Offset(smoothLookX, smoothLookY)
             )
         }
 
@@ -296,11 +305,28 @@ private fun DrawScope.drawEnidHologramFace(
     accent: Color,
     time: Float,
     audio: Float,
-    state: JarvisState
+    state: JarvisState,
+    lookNorm: Offset
 ) {
     val floatY = sin(time * 2.1f) * 3.dp.toPx()
-    val cx = center.x
-    val cy = center.y + floatY
+    val cx = center.x + lookNorm.x * scaleR * 0.06f
+    val cy = center.y + floatY + lookNorm.y * scaleR * 0.04f
+
+    // Real-time robotic ear-fin servo transmitters that flare dynamically with speech/audio
+    val finFlare = audio * scaleR * 0.14f
+    for (dir in listOf(-1f, 1f)) {
+        val earBaseX = cx + dir * scaleR * 0.52f
+        val earTipX = cx + dir * (scaleR * 0.84f + finFlare)
+        val earPath = Path().apply {
+            moveTo(earBaseX, cy - scaleR * 0.22f)
+            lineTo(earTipX, cy - scaleR * 0.44f - finFlare * 0.4f)
+            lineTo(earTipX - dir * scaleR * 0.08f, cy + scaleR * 0.10f)
+            lineTo(earBaseX, cy + scaleR * 0.16f)
+            close()
+        }
+        drawPath(earPath, color = accent.copy(alpha = 0.22f))
+        drawPath(earPath, color = accent.copy(alpha = 0.88f), style = Stroke(width = 1.7.dp.toPx()))
+    }
 
     // Flowing holographic hair/aura waves framing both sides of the face
     for (dir in listOf(-1f, 1f)) {
@@ -410,8 +436,9 @@ private fun DrawScope.drawEnidHologramFace(
         kotlin.math.abs(cos(t * PI)).toFloat().coerceIn(0.12f, 1f)
     } else 1f
 
-    // Expressive almond eyes with glowing iris, pupil & arched brows
-    val lookX = sin(time * 0.9f) * scaleR * 0.025f
+    // Expressive almond eyes with real-time pupil tracking, glowing iris & arched brows
+    val lookX = (sin(time * 0.9f) * 0.35f + lookNorm.x * 0.65f) * scaleR * 0.045f
+    val lookY = lookNorm.y * scaleR * 0.025f
     for (dir in listOf(-1f, 1f)) {
         val ex = cx + dir * scaleR * 0.21f
         val ey = cy - scaleR * 0.10f
@@ -436,7 +463,7 @@ private fun DrawScope.drawEnidHologramFace(
         drawPath(eyePath, color = accent.copy(alpha = 0.92f), style = Stroke(width = 1.7.dp.toPx()))
 
         if (eyeOpen > 0.28f) {
-            val irisCenter = Offset(ex + lookX, ey)
+            val irisCenter = Offset(ex + lookX, ey + lookY)
             val irisR = scaleR * 0.056f * eyeOpen
             drawCircle(
                 brush = Brush.radialGradient(
@@ -452,7 +479,7 @@ private fun DrawScope.drawEnidHologramFace(
         }
     }
 
-    // Subtle holographic nasal bridge highlight
+    // Subtle holographic nasal bridge highlight + real-time thinking scanline
     drawLine(
         color = accent.copy(alpha = 0.35f),
         start = Offset(cx, cy - scaleR * 0.05f),
@@ -460,6 +487,15 @@ private fun DrawScope.drawEnidHologramFace(
         strokeWidth = 1.3.dp.toPx(),
         cap = StrokeCap.Round
     )
+    if (state == JarvisState.THINKING || state == JarvisState.EXECUTING) {
+        val scanOffset = sin(time * 6f) * scaleR * 0.48f
+        drawLine(
+            color = Color.White.copy(alpha = 0.72f),
+            start = Offset(cx - scaleR * 0.42f, cy + scanOffset),
+            end = Offset(cx + scaleR * 0.42f, cy + scanOffset),
+            strokeWidth = 1.4.dp.toPx()
+        )
+    }
 
     // Smooth reactive lips (gentle smile at rest, naturally opens & pulses when speaking)
     val mouthY = cy + scaleR * 0.36f
@@ -489,10 +525,15 @@ private fun DrawScope.drawEnidHologramFace(
     drawPath(upperLip, color = Color.White.copy(alpha = 0.85f), style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round))
     drawPath(lowerLip, color = accent.copy(alpha = 0.90f), style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round))
 
-    // Graceful neck & luminous collar core below chin
+    // Articulated robotic neck & luminous servo collar core below chin
     val collarY = cy + scaleR * 0.86f
-    drawLine(accent.copy(alpha = 0.35f), Offset(cx - scaleR * 0.14f, cy + scaleR * 0.62f), Offset(cx - scaleR * 0.18f, collarY), 1.4.dp.toPx())
-    drawLine(accent.copy(alpha = 0.35f), Offset(cx + scaleR * 0.14f, cy + scaleR * 0.62f), Offset(cx + scaleR * 0.18f, collarY), 1.4.dp.toPx())
+    drawLine(accent.copy(alpha = 0.45f), Offset(cx - scaleR * 0.14f, cy + scaleR * 0.62f), Offset(cx - scaleR * 0.18f, collarY), 1.6.dp.toPx())
+    drawLine(accent.copy(alpha = 0.45f), Offset(cx + scaleR * 0.14f, cy + scaleR * 0.62f), Offset(cx + scaleR * 0.18f, collarY), 1.6.dp.toPx())
+    val shoulderArc = Path().apply {
+        moveTo(cx - scaleR * 0.76f, collarY + scaleR * 0.16f)
+        quadraticTo(cx, collarY - scaleR * 0.06f, cx + scaleR * 0.76f, collarY + scaleR * 0.16f)
+    }
+    drawPath(shoulderArc, color = accent.copy(alpha = 0.6f), style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round))
 
     val coreCenter = Offset(cx, collarY + scaleR * 0.06f)
     val coreR = scaleR * 0.13f * (1f + audio * 0.22f)
