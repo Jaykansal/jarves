@@ -114,4 +114,13 @@ object OwnerVoiceMatcher {
         val similarity = (dot / denom).toFloat()
         return similarity >= threshold
     }
+
+    suspend fun recordWakePhraseSignature(durationMs: Long = 1600L): FloatArray? =
+        recordVoiceSignature(durationMs)
+
+    fun matchesWakeAudio(enrolled: FloatArray?, samples: ShortArray, length: Int): Boolean {
+        if (enrolled == null || length < 3200) return false
+        val candidate = extractFeatures(samples, length) ?: return false
+        return matchesOwner(enrolled, candidate, threshold = 0.88f)
+    }
 }

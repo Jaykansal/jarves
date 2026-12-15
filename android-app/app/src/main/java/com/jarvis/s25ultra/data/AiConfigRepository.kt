@@ -8,6 +8,7 @@ import com.jarvis.s25ultra.model.ChatMessage
 import com.jarvis.s25ultra.model.MemoryCategory
 import com.jarvis.s25ultra.model.MemoryEntry
 import com.jarvis.s25ultra.model.MessageRole
+import com.jarvis.s25ultra.model.TimetableSlot
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -17,9 +18,9 @@ class AiConfigRepository(context: Context) {
     fun loadConfig(): AiConfig {
         // Migrate legacy v1 configs so ENID Independent Core, natural girl voice, and "enid" wake word take effect cleanly
         val schemaVer = prefs.getInt("enid_schema_ver", 1)
-        if (schemaVer < 2) {
+        if (schemaVer < 3) {
             prefs.edit()
-                .putInt("enid_schema_ver", 2)
+                .putInt("enid_schema_ver", 3)
                 .putString("provider", AiProvider.INDEPENDENT.name)
                 .putString("wake_word_phrase", "enid")
                 .putBoolean("always_on_wake", true)
@@ -96,6 +97,72 @@ class AiConfigRepository(context: Context) {
         prefs.edit().remove("owner_voice_profile").apply()
     }
 
+    fun saveWakePhraseProfile(features: FloatArray) {
+        prefs.edit().putString("wake_phrase_profile", features.joinToString(",")).apply()
+    }
+
+    fun loadWakePhraseProfile(): FloatArray? {
+        val raw = prefs.getString("wake_phrase_profile", null) ?: return null
+        val parts = raw.split(",").mapNotNull { it.toFloatOrNull() }
+        return if (parts.isEmpty()) null else parts.toFloatArray()
+    }
+
+    fun loadTimetable(): List<TimetableSlot> {
+        val raw = prefs.getString("enid_timetable_v1", null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    add(
+                        TimetableSlot(
+                            id = o.optString("id"),
+                            hour = o.optInt("hour", 8),
+                            minute = o.optInt("minute", 0),
+                            title = o.optString("title"),
+                            category = o.optString("category", "Routine"),
+                            enabled = o.optBoolean("enabled", true)
+                        )
+                    )
+                }
+            }.sortedWith(compareBy({ it.hour }, { it.minute }))
+        }.getOrDefault(emptyList())
+    }
+
+    fun saveTimetable(slots: List<TimetableSlot>) {
+        val arr = JSONArray()
+        slots.sortedWith(compareBy({ it.hour }, { it.minute })).forEach { s ->
+            arr.put(
+                JSONObject()
+                    .put("id", s.id)
+                    .put("hour", s.hour)
+                    .put("minute", s.minute)
+                    .put("title", s.title)
+                    .put("category", s.category)
+                    .put("enabled", s.enabled)
+            )
+        }
+        prefs.edit().putString("enid_timetable_v1", arr.toString()).apply()
+    }
+
+    fun addOrUpdateTimetableSlot(slot: TimetableSlot) {
+        val list = loadTimetable().toMutableList()
+        val idx = list.indexOfFirst { it.hour == slot.hour && it.minute == slot.minute }
+        if (idx >= 0) list[idx] = slot else list.add(slot)
+        saveTimetable(list)
+    }
+
+    fun deleteTimetableSlot(id: String) {
+        saveTimetable(loadTimetable().filterNot { it.id == id })
+    }
+
+    fun wasProactiveEventFired(key: String): Boolean =
+        prefs.getBoolean("proactive_fired_$key", false)
+
+    fun markProactiveEventFired(key: String) {
+        prefs.edit().putBoolean("proactive_fired_$key", true).apply()
+    }
+
     fun saveMemoryFact(
         key: String,
         value: String,
@@ -117,7 +184,7 @@ class AiConfigRepository(context: Context) {
             timestampMillis = System.currentTimeMillis()
         )
         if (existingIdx >= 0) entries[existingIdx] = entry else entries.add(0, entry)
-        saveMemoryEntries(entries.take(150))
+        saveMemoryEntries(entries.take(1000))
     }
 
     fun deleteMemoryEntry(id: String) {
@@ -178,7 +245,7 @@ class AiConfigRepository(context: Context) {
         prefs.edit().putString("jarvis_memory_entries_v2", arr.toString()).apply()
     }
 
-    fun getMemorySummary(limit: Int = 35): String {
+    fun getMemorySummary(limit: Int = 80): String {
         val entries = loadMemoryEntries()
         if (entries.isEmpty()) return "No saved personal memories yet."
         return entries
@@ -189,7 +256,7 @@ class AiConfigRepository(context: Context) {
 
     fun saveConversationHistory(messages: List<ChatMessage>) {
         val arr = JSONArray()
-        messages.takeLast(60).forEach { msg ->
+        messages.takeLast(250).forEach { msg ->
             arr.put(
                 JSONObject()
                     .put("id", msg.id)

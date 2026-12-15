@@ -23,6 +23,7 @@ import com.jarvis.s25ultra.model.JarvisState
 import com.jarvis.s25ultra.model.MemoryCategory
 import com.jarvis.s25ultra.model.MemoryEntry
 import com.jarvis.s25ultra.model.MessageRole
+import com.jarvis.s25ultra.model.TimetableSlot
 import com.jarvis.s25ultra.system.DeviceToolExecutor
 import com.jarvis.s25ultra.system.JarvisAlwaysOnService
 import com.jarvis.s25ultra.voice.OwnerVoiceMatcher
@@ -49,6 +50,9 @@ data class JarvisUiState(
     val isEnrollingVoice: Boolean = false,
     val brainState: BrainState = BrainState(),
     val memories: List<MemoryEntry> = emptyList(),
+    val timetable: List<TimetableSlot> = emptyList(),
+    val wakePhraseEnrolled: Boolean = false,
+    val isEnrollingWakePhrase: Boolean = false,
     val offlineModel: OfflineModelStatus = OfflineModelStatus()
 )
 
@@ -78,8 +82,10 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
             config = configRepository.loadConfig(),
             messages = initialMessages,
             ownerVoiceEnrolled = configRepository.loadOwnerVoiceProfile() != null,
+            wakePhraseEnrolled = configRepository.loadWakePhraseProfile() != null,
             brainState = configRepository.loadBrainState(),
-            memories = configRepository.loadMemoryEntries()
+            memories = configRepository.loadMemoryEntries(),
+            timetable = configRepository.loadTimetable()
         )
     )
     val uiState: StateFlow<JarvisUiState> = _uiState.asStateFlow()
@@ -161,8 +167,40 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun deleteOfflineModel() {
-        onDeviceLlm.deleteModel()
+    fun enrollWakePhrase() {
+        if (_uiState.value.isEnrollingWakePhrase) return
+        viewModelScope.launch {
+            JarvisAlwaysOnService.pauseMicForForeground(getApplication())
+            _uiState.update {
+                it.copy(
+                    isEnrollingWakePhrase = true,
+                    jarvisState = JarvisState.LISTENING,
+                    statusBanner = "Say 'Hi Enid' clearly now (1.6 sec)..."
+                )
+            }
+            delay(150)
+            val profile = OwnerVoiceMatcher.recordWakePhraseSignature(1600L)
+            if (profile != null) {
+                configRepository.saveWakePhraseProfile(profile)
+                _uiState.update {
+                    it.copy(
+                        isEnrollingWakePhrase = false,
+                        wakePhraseEnrolled = true,
+                        jarvisState = JarvisState.IDLE,
+                        statusBanner = "'Hi Enid' screen-off wake calibrated!"
+                    )
+                }
+                voiceEngine.speak("Screen-off wake saved. Ab phone band hone par bhi 'Hi Enid' bol sakte ho.")
+            } else {
+                _uiState.update {
+                    it.copy(
+                        isEnrollingWakePhrase = false,
+                        jarvisState = JarvisState.ERROR,
+                        statusBanner = "Could not capture 'Hi Enid'. Speak clearly near mic."
+                    )
+                }
+            }
+        }
     }
 
     fun dismissBootOverlay() {
@@ -323,7 +361,8 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
                         statusBanner = null,
                         telemetry = toolExecutor.readTelemetry(),
                         brainState = configRepository.loadBrainState(),
-                        memories = configRepository.loadMemoryEntries()
+                        memories = configRepository.loadMemoryEntries(),
+                        timetable = configRepository.loadTimetable()
                     )
                 }
                 if (cfg.autoSpeak) {
@@ -373,6 +412,16 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
     fun deleteMemory(id: String) {
         configRepository.deleteMemoryEntry(id)
         _uiState.update { it.copy(memories = configRepository.loadMemoryEntries()) }
+    }
+
+    fun addTimetableSlot(hour: Int, minute: Int, title: String) {
+        configRepository.addOrUpdateTimetableSlot(TimetableSlot(hour = hour, minute = minute, title = title))
+        _uiState.update { it.copy(timetable = configRepository.loadTimetable()) }
+    }
+
+    fun deleteTimetableSlot(id: String) {
+        configRepository.deleteTimetableSlot(id)
+        _uiState.update { it.copy(timetable = configRepository.loadTimetable()) }
     }
 
     fun clearChat() {

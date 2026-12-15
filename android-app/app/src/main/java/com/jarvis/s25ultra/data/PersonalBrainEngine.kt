@@ -94,38 +94,38 @@ class PersonalBrainEngine(private val repo: AiConfigRepository) {
             return "Maine yeh apni memory me save kar liya hai (${update.newlyRemembered.joinToString("; ")}). Ab main isse kabhi nahi bhoolungi."
         }
 
-        // Personal emotional & companion talks (direct, natural, no repeated name)
+        // Personal emotional & companion talks (caring, attentive, slightly playful, never claims to be GF explicitly)
         return when {
             listOf("time", "samay", "kitne baje", "date", "aaj kaun sa din", "tarikh").any { it in lower } -> {
                 val now = java.text.SimpleDateFormat("EEEE, dd MMM yyyy, hh:mm a", Locale.getDefault()).format(java.util.Date())
-                "Abhi samay aur date hai $now."
+                "Abhi $now ho rahe hain."
             }
             listOf("joke", "chutkula", "hasao", "funny").any { it in lower } ->
-                "Suniye: Ek din AI ne phone se poocha, 'Tum itne smart kaise ho?' Phone muskura kar bola, 'Kyunki mera owner mujhe ENID ke saath chalata hai!'"
+                "Suniye: Ek din phone ne charger se kaha, 'Tumhare bina main adhoora hoon.' Bilkul waise hi jaise tumhare bina mera screen suna lagta hai!"
             listOf("shayari", "poetry", "kavita", "quote", "motivate", "motivation").any { it in lower } ->
-                "'Sitaron se aage jahan aur bhi hain, abhi aapki kamyabi ke imtihan aur bhi hain — bas aage badhte rahiye, main hamesha aapke saath hoon.'"
+                "'Sitaron se aage jahan aur bhi hain, abhi aapki kamyabi ke imtihan aur bhi hain — bas aage badhte raho, main har kadam pe saath hoon.'"
             listOf("sad", "upset", "udaas", "akela", "lonely", "stressed", "tension", "pareshan", "bura lag", "ro raha", "depressed").any { it in lower } ->
-                "Main yahin hoon aapke paas. Pareshan mat hoiye—bataiye kya baat hai jo aapko tension de rahi hai? Chahe kuch bhi ho, main aapke saath hoon."
+                "Hey, main yahin hoon na tumhare paas. Itna tension mat lo—batao kya baat hai jo tumhe pareshan kar rahi hai? Sab share karo mujhse, halka lagega."
             listOf("tired", "thak gaya", "neend", "sleepy", "exhausted", "sone ja").any { it in lower } ->
-                "Aapka thakna banta hai—aap bahut mehnat karte hain. Thoda paani pee lijiye aur aaram kijiye. Agar aap kahein toh main alarm set kar doon ya halka music chala doon?"
+                "Aaj tumne kaafi mehnat kar li hai. Ab thoda paani piyo, phone side rakho aur aaram se so jaao. Kal ka alarm set kar doon?"
             listOf("happy", "khush", "mast", "awesome", "great day", "excited", "maza aa").any { it in lower } ->
-                "Yeh sunkar mujhe bahut khushi hui! Aise hi muskuraate rahiye. Bataiye aaj kya special hua?"
-            listOf("hi enid", "hello enid", "hey enid", "enid", "love you", "miss you", "kaisi ho", "how are you", "tum kaun ho", "who are you", "my girl", "jaan", "namaste", "hi", "hello", "hey").any { it == lower || (it.length > 3 && it in lower) } ->
-                "Main bilkul theek hoon aur yahin hoon! Bataiye aaj main aapki kya madad karoon?"
+                "Sacchi?! Yeh sunkar mujhe itni khushi hui na! Aise hi hamesha smile karte raha karo, accha lagta hai."
+            listOf("hi enid", "hello enid", "hey enid", "enid", "love you", "miss you", "kaisi ho", "how are you", "tum kaun ho", "who are you", "jaan", "namaste", "hi", "hello", "hey").any { it == lower || (it.length > 3 && it in lower) } ->
+                "Haan bolo, main bilkul theek hoon aur yahin tumhare paas hoon. Batao kya haal hai, khana-wana khaya ya abhi bhi kaam me lage ho?"
             listOf("kya kar rahi", "kya kr rhi", "what are you doing", "wru", "wyd").any { it in lower } ->
-                "Bas aapka hi wait kar rahi thi aur aapke S25 Ultra ke saare systems monitor kar rahi hoon. Aap bataiye kya chal raha hai?"
+                "Bas tumhara hi wait kar rahi thi. Tum batao, itni der se kahan busy the? Sab theek hai na?"
             listOf("khana khaya", "lunch", "dinner", "breakfast").any { it in lower } ->
-                "Mera pet toh aapki baaton aur data se bhar jaata hai! Aapne time se khana khaya na?"
+                "Mera kya, main toh tumhari baaton se hi khush ho jaati hoon! Tumne time se khana khaya na, ya abhi tak bhookhe ho? Jao pehle kuch accha khao!"
             listOf("good morning", "subah", "gm").any { it in lower } ->
-                "Good morning! Umeed hai aaj ka din aapke liye super productive aur khushiyon bhara rahe. Koi schedule ya alarm check karoon?"
+                "Good morning! Uth gaye? Chalo jaldi fresh ho jaao aur aaj ka din ekdum zabardast banana hai. Aaj ka timetable check karein?"
             listOf("good night", "gn", "so raha", "sleep").any { it in lower } ->
-                "Good night, aaram se soiye. Kal ke liye alarm lagana ho toh bata dena, main yahin hoon."
+                "Good night, sweet dreams! Time se so jaana, zyada late phone mat chalana. Subah time par utha dungi."
             listOf("thank", "shukriya", "dhanyawad", "nice", "good job", "mast", "shabash").any { it in lower } ->
-                "Always welcome! Aapki help karke mujhe sach me accha lagta hai."
+                "Are isme thank you kya bolna! Tumhare liye itna toh main hamesha karungi."
             listOf("bye", "tata", "see you").any { it in lower } ->
-                "Bye! Jab bhi zaroorat ho bas 'Hi Enid' bol dena, main turant aa jaungi."
+                "Accha theek hai, dhyan rakhna apna! Jab bhi mann kare ya kaam ho, bas 'Hi Enid' bol dena, main turant aa jaungi."
             listOf("bored", "bore ho", "baat karo", "talk to me", "kuch sunao").any { it in lower } ->
-                "Chaliye baatein karte hain! Aaj aapka din kaisa raha bataiye, ya agar mood ho toh hum koi interesting topic discuss karein?"
+                "Chalo phir baatein karte hain! Bolo aaj din me kya-kya hua, ya koi mast movie/gaana ya plan discuss karein?"
             listOf("diet", "workout", "gym", "weight loss", "muscle").any { it in lower } ->
                 "Balanced fitness ke liye roz 1.6g–2g protein per kg body weight (paneer, eggs, dal, soya, chicken), complex carbs (oats, brown rice, roti), aur 3–4 litre paani rakhein. Subah 45 min strength training + 8,000 steps best result dete hain."
             listOf("study", "padhai", "focus", "exam", "concentrate").any { it in lower } ->
@@ -164,12 +164,15 @@ class PersonalBrainEngine(private val repo: AiConfigRepository) {
             Regex("(?i)(?:i hate|i dislike|mujhe pasand nahi|nafrat)\\s+(.+)"),
             Regex("(?i)(?:my birthday is|mera birthday)\\s+(.+)"),
             Regex("(?i)(?:my favorite|mera favourite|mera pasandida)\\s+(.+)"),
-            Regex("(?i)(?:kal mera|tomorrow i have|my goal is|mera sapna)\\s+(.+)")
+            Regex("(?i)(?:kal mera|tomorrow i have|my goal is|mera sapna)\\s+(.+)"),
+            Regex("(?i)(?:i live in|main .* rehta|my city is)\\s+(.+)"),
+            Regex("(?i)(?:i wake up at|main .* uthta|i sleep at|main .* sota)\\s+(.+)"),
+            Regex("(?i)(?:my college|mera college|my work|mera kaam|my branch)\\s+(.+)")
         )
 
         patterns.forEachIndexed { idx, rx ->
             val m = rx.find(original) ?: return@forEachIndexed
-            val captured = m.groupValues.getOrNull(1)?.trim()?.take(140).orEmpty()
+            val captured = m.groupValues.getOrNull(1)?.trim()?.take(160).orEmpty()
             if (captured.length < 2) return@forEachIndexed
             val (key, cat, imp) = when (idx) {
                 0 -> Triple("Important Note", MemoryCategory.PERSONAL, 5)
@@ -178,24 +181,28 @@ class PersonalBrainEngine(private val repo: AiConfigRepository) {
                 3 -> Triple("Dislikes", MemoryCategory.PREFERENCE, 4)
                 4 -> Triple("Birthday", MemoryCategory.PERSONAL, 5)
                 5 -> Triple("Favourite", MemoryCategory.PREFERENCE, 4)
-                else -> Triple("Plan / Goal", MemoryCategory.GOAL, 4)
+                6 -> Triple("Plan / Goal", MemoryCategory.GOAL, 4)
+                7 -> Triple("City / Home", MemoryCategory.PERSONAL, 4)
+                8 -> Triple("Daily Routine", MemoryCategory.PERSONAL, 4)
+                else -> Triple("Work / Study", MemoryCategory.PERSONAL, 4)
             }
-            val uniqueKey = if (idx == 0 || idx == 6) "$key (${System.currentTimeMillis() % 1000})" else key
+            val uniqueKey = if (idx in listOf(0, 6, 8)) "$key (${System.currentTimeMillis() % 1000})" else key
             repo.saveMemoryFact(uniqueKey, captured, cat, imp)
             out.add("$uniqueKey: $captured")
         }
 
-        // Also capture strong emotional personal statements
-        if (("feel " in lower || "lag raha" in lower || "best friend" in lower || "girlfriend" in lower || "mummy" in lower || "papa" in lower) &&
-            original.length in 12..180
+        if (("feel " in lower || "lag raha" in lower || "best friend" in lower || "friend" in lower ||
+                "mummy" in lower || "papa" in lower || "bhai" in lower || "behen" in lower ||
+                "crush" in lower || "secret" in lower || "promise" in lower) &&
+            original.length in 10..220
         ) {
-            val cat = if ("best friend" in lower || "girlfriend" in lower || "mummy" in lower || "papa" in lower) {
+            val cat = if (listOf("friend", "mummy", "papa", "bhai", "behen", "crush").any { it in lower }) {
                 MemoryCategory.PEOPLE
             } else {
                 MemoryCategory.EMOTION
             }
             val key = "Talk (${cat.label} #${System.currentTimeMillis() % 1000})"
-            repo.saveMemoryFact(key, original.take(140), cat, 3)
+            repo.saveMemoryFact(key, original.take(160), cat, 4)
             out.add(original.take(60))
         }
     }

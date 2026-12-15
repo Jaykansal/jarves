@@ -24,8 +24,10 @@ import android.provider.Settings
 import android.view.KeyEvent
 import androidx.core.content.ContextCompat
 import com.jarvis.s25ultra.data.AiConfigRepository
+import com.jarvis.s25ultra.data.TimetableEngine
 import com.jarvis.s25ultra.model.DeviceTelemetry
 import com.jarvis.s25ultra.model.MemoryCategory
+import com.jarvis.s25ultra.model.TimetableSlot
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
@@ -40,6 +42,8 @@ class DeviceToolExecutor(
     private val context: Context,
     private val configRepository: AiConfigRepository
 ) {
+    private val timetableEngine = TimetableEngine(configRepository)
+
     private val httpClient = OkHttpClient.Builder()
         .connectTimeout(4, TimeUnit.SECONDS)
         .readTimeout(5, TimeUnit.SECONDS)
@@ -118,6 +122,20 @@ class DeviceToolExecutor(
                 "set_ringer_mode" -> setRingerMode(args.optString("mode"))
                 "open_camera_mode" -> openCameraMode(args.optString("mode"))
                 "list_installed_apps" -> listInstalledApps(args.optString("filter"))
+                "manage_timetable" -> {
+                    val action = args.optString("action", "LIST").uppercase(Locale.ROOT)
+                    if (action == "ADD") {
+                        val slot = TimetableSlot(
+                            hour = args.optInt("hour", 8).coerceIn(0, 23),
+                            minute = args.optInt("minute", 0).coerceIn(0, 59),
+                            title = args.optString("title", "Routine Task")
+                        )
+                        configRepository.addOrUpdateTimetableSlot(slot)
+                        "Added %02d:%02d — %s to timetable.".format(slot.hour, slot.minute, slot.title)
+                    } else {
+                        timetableEngine.formatTimetable()
+                    }
+                }
                 "search_web" -> searchWeb(args.optString("query"))
                 "remember_fact" -> {
                     val key = args.optString("key")
@@ -140,6 +158,8 @@ class DeviceToolExecutor(
     fun tryLocalFallbackCommand(prompt: String): String? {
         val original = prompt.trim()
         val lower = original.lowercase(Locale.ROOT)
+
+        timetableEngine.tryHandleTimetableCommand(original)?.let { return it }
 
         // Exact math expression evaluation
         val mathMatch = Regex("^(?:calculate|calc|solve|kitna hoga|hisab)?\\s*([0-9]+(?:\\.[0-9]+)?\\s*[+\\-*/x×÷]\\s*[0-9]+(?:\\.[0-9]+)?(?:\\s*[+\\-*/x×÷]\\s*[0-9]+(?:\\.[0-9]+)?)*)\\s*\\??$", RegexOption.IGNORE_CASE).find(original)
@@ -759,6 +779,7 @@ class DeviceToolExecutor(
                 put(tool("set_ringer_mode", "Switch phone ringer mode (NORMAL, VIBRATE, SILENT)", mapOf("mode" to "NORMAL, VIBRATE, or SILENT"), listOf("mode")))
                 put(tool("open_camera_mode", "Open S25 Ultra Camera in PHOTO or VIDEO mode", mapOf("mode" to "PHOTO or VIDEO"), listOf("mode")))
                 put(tool("list_installed_apps", "List installed apps on the S25 Ultra matching an optional filter", mapOf("filter" to "Optional app name filter"), emptyList()))
+                put(tool("manage_timetable", "View or add an entry to Jay's daily timetable (action: LIST or ADD)", mapOf("action" to "LIST or ADD", "hour" to "integer:0-23", "minute" to "integer:0-59", "title" to "Task title"), listOf("action")))
                 put(tool("search_web", "Search the live web for facts, news, or definitions", mapOf("query" to "Search query"), listOf("query")))
                 put(tool("remember_fact", "Save a personal fact, feeling, person, or preference about Jay Sir into long-term memory", mapOf("key" to "Short fact key", "value" to "Fact detail", "category" to "PERSONAL, PREFERENCE, PEOPLE, EMOTION, GOAL, or FACT", "importance" to "integer:1 to 5"), listOf("key", "value")))
                 put(tool("recall_memory", "Retrieve all saved memories from Jay Sir's Personal Brain Vault", emptyMap(), emptyList()))

@@ -71,11 +71,13 @@ fun SettingsScreen(
     accessibilityActive: Boolean,
     ownerVoiceEnrolled: Boolean,
     isEnrollingVoice: Boolean,
+    wakePhraseEnrolled: Boolean,
+    isEnrollingWakePhrase: Boolean,
     offlineModel: OfflineModelStatus,
     onSwitchProvider: (AiProvider) -> AiConfig,
     onSave: (AiConfig) -> Unit,
     onDownloadOfflineModel: () -> Unit,
-    onDeleteOfflineModel: () -> Unit,
+    onEnrollWakePhrase: () -> Unit,
     onEnrollVoice: () -> Unit,
     onClearVoice: () -> Unit,
     onOpenAppInfo: () -> Unit,
@@ -164,9 +166,13 @@ fun SettingsScreen(
             }
             Spacer(modifier = Modifier.height(10.dp))
             if (offlineModel.state == OfflineModelState.READY) {
-                OutlinedButton(onClick = onDeleteOfflineModel, modifier = Modifier.fillMaxWidth()) {
-                    Text("Manage Offline Neural Pack (1.5 GB Active)", color = JarvisColors.EmeraldSpeak)
-                }
+                Text(
+                    text = "✓ DEEP NEURAL BRAIN PERMANENTLY INTEGRATED",
+                    color = JarvisColors.EmeraldSpeak,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace
+                )
             } else if (offlineModel.state != OfflineModelState.DOWNLOADING) {
                 Button(
                     onClick = onDownloadOfflineModel,
@@ -396,6 +402,25 @@ fun SettingsScreen(
                 checked = draft.ownerVoiceLockEnabled,
                 onCheckedChange = { draft = draft.copy(ownerVoiceLockEnabled = it) },
                 colors = SwitchDefaults.colors(checkedThumbColor = JarvisColors.VoidBlack, checkedTrackColor = JarvisColors.ArcCyan)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = onEnrollWakePhrase,
+            enabled = !isEnrollingWakePhrase,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(Icons.Rounded.RecordVoiceOver, contentDescription = null, tint = JarvisColors.EmeraldSpeak)
+            Spacer(modifier = Modifier.padding(4.dp))
+            Text(
+                text = when {
+                    isEnrollingWakePhrase -> "Say 'Hi Enid' now..."
+                    wakePhraseEnrolled -> "✓ 'Hi Enid' Screen-Off Wake Calibrated (Re-Calibrate)"
+                    else -> "Calibrate 'Hi Enid' Screen-Off Wake (Recommended)"
+                },
+                color = if (wakePhraseEnrolled) JarvisColors.EmeraldSpeak else JarvisColors.ArcCyan,
+                fontSize = 12.sp
             )
         }
 

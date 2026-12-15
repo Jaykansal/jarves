@@ -197,11 +197,13 @@ private fun JarvisRootApp(viewModel: JarvisViewModel) {
             BrainMemoryScreen(
                 brainState = state.brainState,
                 memories = state.memories,
+                timetable = state.timetable,
                 offlineModel = state.offlineModel,
                 onDownloadOfflineModel = { viewModel.startOfflineModelDownload() },
-                onDeleteOfflineModel = { viewModel.deleteOfflineModel() },
                 onAddMemory = { k, v, cat -> viewModel.addManualMemory(k, v, cat) },
                 onDeleteMemory = { id -> viewModel.deleteMemory(id) },
+                onAddTimetableSlot = { h, m, title -> viewModel.addTimetableSlot(h, m, title) },
+                onDeleteTimetableSlot = { id -> viewModel.deleteTimetableSlot(id) },
                 onBack = { showBrainVault = false }
             )
         } else if (showSettings) {
@@ -210,11 +212,13 @@ private fun JarvisRootApp(viewModel: JarvisViewModel) {
                 accessibilityActive = state.telemetry.accessibilityActive,
                 ownerVoiceEnrolled = state.ownerVoiceEnrolled,
                 isEnrollingVoice = state.isEnrollingVoice,
+                wakePhraseEnrolled = state.wakePhraseEnrolled,
+                isEnrollingWakePhrase = state.isEnrollingWakePhrase,
                 offlineModel = state.offlineModel,
                 onSwitchProvider = { viewModel.switchProviderDefaults(it) },
                 onSave = { viewModel.saveConfig(it) },
                 onDownloadOfflineModel = { viewModel.startOfflineModelDownload() },
-                onDeleteOfflineModel = { viewModel.deleteOfflineModel() },
+                onEnrollWakePhrase = { viewModel.enrollWakePhrase() },
                 onEnrollVoice = { viewModel.enrollOwnerVoice() },
                 onClearVoice = { viewModel.clearOwnerVoice() },
                 onOpenAppInfo = { viewModel.openDevicePanel("app_info") },

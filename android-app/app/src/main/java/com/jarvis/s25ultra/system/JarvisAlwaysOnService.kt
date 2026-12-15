@@ -15,6 +15,7 @@ import android.graphics.PixelFormat
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -34,13 +35,14 @@ import com.jarvis.s25ultra.LockScreenJarvisActivity
 import com.jarvis.s25ultra.MainActivity
 import com.jarvis.s25ultra.data.AiConfigRepository
 import com.jarvis.s25ultra.ui.hud.SystemSideGridView
+import com.jarvis.s25ultra.voice.OwnerVoiceMatcher
+import java.util.Calendar
 import kotlin.math.sqrt
 
 /**
- * Always-on background microphone & side-grid service for E.N.I.D.
- * Uses a low-power AudioRecord VAD loop to keep the mic hardware alive even when
- * the S25 Ultra screen is OFF, triggering SpeechRecognizer on voice activity and
- * waking LockScreenJarvisActivity via Full-Screen Intent when "Hi Enid" is heard.
+ * Always-on background microphone, autonomous timetable/care engine, and side-grid service for E.N.I.D.
+ * Combines AudioRecord VAD + acoustic wake fallback (for screen-off reliability when Google SpeechRecognizer
+ * is blocked on lockscreen) + phonetic SpeechRecognizer wake matching ("Hi Enid").
  */
 class JarvisAlwaysOnService : Service() {
 
@@ -59,7 +61,17 @@ class JarvisAlwaysOnService : Service() {
     private var micPausedForForeground = false
     @Volatile
     private var lastWakeTimeMs = 0L
+    @Volatile
+    private var lastCapturedAudio: ShortArray? = null
     private lateinit var configRepo: AiConfigRepository
+
+    private val autonomousCareRunnable = object : Runnable {
+        override fun run() {
+            if (!isRunning) return
+            runCatching { checkAutonomousCareAndTimetable() }
+            handler.postDelayed(this, 60_000L)
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -80,6 +92,7 @@ class JarvisAlwaysOnService : Service() {
         isRunning = true
         isServiceActive = true
         startVadLoop()
+        handler.postDelayed(autonomousCareRunnable, 15_000L)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -93,6 +106,7 @@ class JarvisAlwaysOnService : Service() {
                 vadActive = false
                 vadThread?.interrupt()
                 handler.removeCallbacksAndMessages(null)
+                handler.postDelayed(autonomousCareRunnable, 60_000L)
                 destroyRecognizer()
                 return START_STICKY
             }
@@ -107,6 +121,85 @@ class JarvisAlwaysOnService : Service() {
         }
         attachSideGridOverlayIfAllowed()
         return START_STICKY
+    }
+
+    private fun checkAutonomousCareAndTimetable() {
+        val cal = Calendar.getInstance()
+        val dayKey = "${cal.get(Calendar.YEAR)}-${cal.get(Calendar.DAY_OF_YEAR)}"
+        val hr = cal.get(Calendar.HOUR_OF_DAY)
+        val min = cal.get(Calendar.MINUTE)
+
+        // 1. Timetable reminders
+        for (slot in configRepo.loadTimetable()) {
+            if (!slot.enabled) continue
+            if (slot.hour == hr && kotlin.math.abs(slot.minute - min) <= 1) {
+                val fireKey = "tt_${dayKey}_${slot.hour}_${slot.minute}"
+                if (!configRepo.wasProactiveEventFired(fireKey)) {
+                    configRepo.markProactiveEventFired(fireKey)
+                    sendCareNotification(
+                        title = "E.N.I.D. • Timetable (%02d:%02d)".format(slot.hour, slot.minute),
+                        body = "${slot.title} ka time ho gaya hai! Chalo start karo."
+                    )
+                }
+            }
+        }
+
+        // 2. Battery care check-ins
+        val bm = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+        val pct = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).coerceIn(0, 100)
+        val charging = bm.isCharging
+        if (pct in 1..15 && !charging) {
+            val lowKey = "bat_low_${dayKey}_$hr"
+            if (!configRepo.wasProactiveEventFired(lowKey)) {
+                configRepo.markProactiveEventFired(lowKey)
+                sendCareNotification(
+                    title = "E.N.I.D. • Battery Care",
+                    body = "Battery sirf $pct% bachi hai, please charger laga do!"
+                )
+            }
+        } else if (pct >= 100 && charging) {
+            val fullKey = "bat_full_${dayKey}_$hr"
+            if (!configRepo.wasProactiveEventFired(fullKey)) {
+                configRepo.markProactiveEventFired(fullKey)
+                sendCareNotification(
+                    title = "E.N.I.D. • Full Charge",
+                    body = "Phone 100% charge ho gaya hai, charger nikaal do!"
+                )
+            }
+        }
+
+        // 3. Late night gentle sleep care if screen is active
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (pm.isInteractive && hr == 23 && min in 30..32) {
+            val sleepKey = "sleep_$dayKey"
+            if (!configRepo.wasProactiveEventFired(sleepKey)) {
+                configRepo.markProactiveEventFired(sleepKey)
+                sendCareNotification(
+                    title = "E.N.I.D. • Sleep Check",
+                    body = "Raat ke 11:30 baj gaye hain, ab phone rakho aur aaram se so jaao!"
+                )
+            }
+        }
+    }
+
+    private fun sendCareNotification(title: String, body: String) {
+        val openIntent = PendingIntent.getActivity(
+            this,
+            3001,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE
+        )
+        val notif = NotificationCompat.Builder(this, WAKE_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentIntent(openIntent)
+            .setAutoCancel(true)
+            .build()
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.notify((System.currentTimeMillis() % 10000).toInt() + 4000, notif)
     }
 
     private fun attachSideGridOverlayIfAllowed() {
@@ -173,6 +266,8 @@ class JarvisAlwaysOnService : Service() {
                 AudioFormat.ENCODING_PCM_16BIT
             ).coerceAtLeast(3200)
             val buffer = ShortArray(1600)
+            val windowBuf = ShortArray(1600 * 12) // 1.2s speech window for acoustic wake check
+            var windowPos = 0
 
             var recorder: AudioRecord? = null
             try {
@@ -185,11 +280,12 @@ class JarvisAlwaysOnService : Service() {
                 )
                 if (recorder.state != AudioRecord.STATE_INITIALIZED) {
                     vadActive = false
-                    handler.postDelayed({ startPassiveWakeListen() }, 500L)
+                    handler.postDelayed({ startPassiveWakeListen() }, 600L)
                     return@Thread
                 }
                 recorder.startRecording()
                 var speechFrames = 0
+                var capturing = false
                 while (isRunning && vadActive) {
                     val read = recorder.read(buffer, 0, buffer.size)
                     if (read <= 0) {
@@ -202,12 +298,23 @@ class JarvisAlwaysOnService : Service() {
                         sumSq += s * s
                     }
                     val rms = sqrt(sumSq / read)
-                    if (rms > 1100.0) {
-                        speechFrames++
-                        if (speechFrames >= 4) {
-                            // Clear speech energy detected: release AudioRecord briefly and run SpeechRecognizer
+                    if (capturing) {
+                        val copyLen = minOf(read, windowBuf.size - windowPos)
+                        System.arraycopy(buffer, 0, windowBuf, windowPos, copyLen)
+                        windowPos += copyLen
+                        if (windowPos >= windowBuf.size) {
+                            lastCapturedAudio = windowBuf.copyOf()
                             vadActive = false
                             break
+                        }
+                    } else if (rms > 980.0) {
+                        speechFrames++
+                        if (speechFrames >= 3) {
+                            capturing = true
+                            windowPos = 0
+                            val copyLen = minOf(read, windowBuf.size)
+                            System.arraycopy(buffer, 0, windowBuf, 0, copyLen)
+                            windowPos = copyLen
                         }
                     } else {
                         speechFrames = 0
@@ -221,13 +328,35 @@ class JarvisAlwaysOnService : Service() {
             }
 
             if (isRunning && !micPausedForForeground) {
-                handler.post { startPassiveWakeListen() }
+                handler.post { evaluateWakeAudioThenRecognize() }
             }
         }.apply {
             name = "EnidVadThread"
             isDaemon = true
             start()
         }
+    }
+
+    private fun evaluateWakeAudioThenRecognize() {
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        val isScreenOff = !pm.isInteractive
+        val wakeProfile = configRepo.loadWakePhraseProfile()
+        val captured = lastCapturedAudio
+        lastCapturedAudio = null
+
+        // If screen is OFF and Jay enrolled his "Hi Enid" acoustic wake signature, check it offline first!
+        if (isScreenOff && wakeProfile != null && captured != null) {
+            if (OwnerVoiceMatcher.matchesWakeAudio(wakeProfile, captured, captured.size)) {
+                val now = System.currentTimeMillis()
+                if (now - lastWakeTimeMs >= 6000L) {
+                    lastWakeTimeMs = now
+                    wakeScreenAndLaunchLockHud("")
+                    handler.postDelayed({ startVadLoop() }, 5500L)
+                    return
+                }
+            }
+        }
+        startPassiveWakeListen()
     }
 
     private fun startPassiveWakeListen() {
@@ -260,7 +389,7 @@ class JarvisAlwaysOnService : Service() {
 
             override fun onPartialResults(partialResults: Bundle?) {
                 val text = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                if (Regex("\\b(hi|hey|ok|hello)\\s+(enid|एनिड|एनीड)\\b", RegexOption.IGNORE_CASE).containsMatchIn(text)) {
+                if (containsWakeWord(text, cfg.wakeWordPhrase)) {
                     handleHeardPhrase(text, cfg.wakeWordPhrase)
                 }
             }
@@ -282,8 +411,10 @@ class JarvisAlwaysOnService : Service() {
     private fun containsWakeWord(text: String, wakePhrase: String): Boolean {
         val target = wakePhrase.trim().lowercase().ifBlank { "enid" }
         val escaped = Regex.escape(target)
-        val exactWakeRx = Regex("(?:^|\\s|[,.!?])(?:$escaped|enid|एनिड|एनीड)(?:$|\\s|[,.!?])", RegexOption.IGNORE_CASE)
-        return exactWakeRx.containsMatchIn(text)
+        // Exact "enid" word OR greeting + common Google STT phonetic variants of "Hi Enid"
+        val exactRx = Regex("(?:^|\\s|[,.!?])(?:$escaped|enid|एनिड|एनीड|इनिड)(?:$|\\s|[,.!?])", RegexOption.IGNORE_CASE)
+        val greetingPhoneticRx = Regex("\\b(?:hi|hey|hello|ok)\\s+(?:enid|unit|need|in it|anid|ened|annied|he need)\\b", RegexOption.IGNORE_CASE)
+        return exactRx.containsMatchIn(text) || greetingPhoneticRx.containsMatchIn(text)
     }
 
     private fun handleHeardPhrase(text: String, wakePhrase: String) {
@@ -305,7 +436,7 @@ class JarvisAlwaysOnService : Service() {
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         val isScreenOn = pm.isInteractive
         val extractedCommand = text
-            .replace(Regex("(?i)\\b(hey|hi|ok|hello)?\\s*(enid|एनिड|एनीड)\\b"), "")
+            .replace(Regex("(?i)\\b(hey|hi|ok|hello)?\\s*(enid|unit|need|in it|anid|ened|annied|एनिड|एनीड|इनिड)\\b"), "")
             .trim()
 
         if (!isScreenOn) {
@@ -349,7 +480,7 @@ class JarvisAlwaysOnService : Service() {
         val wakeNotif = NotificationCompat.Builder(this, WAKE_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("E.N.I.D. Listening")
-            .setContentText("Hi Jay, speaking...")
+            .setContentText("Haan bolo, main sun rahi hoon...")
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setFullScreenIntent(fullScreenPending, true)
@@ -382,7 +513,7 @@ class JarvisAlwaysOnService : Service() {
             nm.createNotificationChannel(
                 NotificationChannel(
                     WAKE_CHANNEL_ID,
-                    "E.N.I.D. Screen-Off Wake",
+                    "E.N.I.D. Wake & Care Alerts",
                     NotificationManager.IMPORTANCE_HIGH
                 )
             )
@@ -404,7 +535,7 @@ class JarvisAlwaysOnService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("E.N.I.D. Active")
-            .setContentText("Listening for 'Hi Enid' even when screen is off")
+            .setContentText("Autonomous care, timetable & 'Hi Enid' wake active")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentIntent(openIntent)
             .addAction(android.R.drawable.ic_media_pause, "Pause", stopIntent)

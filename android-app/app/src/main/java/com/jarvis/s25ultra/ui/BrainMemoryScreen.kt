@@ -49,6 +49,7 @@ import com.jarvis.s25ultra.data.OfflineModelStatus
 import com.jarvis.s25ultra.model.BrainState
 import com.jarvis.s25ultra.model.MemoryCategory
 import com.jarvis.s25ultra.model.MemoryEntry
+import com.jarvis.s25ultra.model.TimetableSlot
 import com.jarvis.s25ultra.ui.theme.JarvisColors
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -56,16 +57,21 @@ import com.jarvis.s25ultra.ui.theme.JarvisColors
 fun BrainMemoryScreen(
     brainState: BrainState,
     memories: List<MemoryEntry>,
+    timetable: List<TimetableSlot>,
     offlineModel: OfflineModelStatus,
     onDownloadOfflineModel: () -> Unit,
-    onDeleteOfflineModel: () -> Unit,
     onAddMemory: (String, String, MemoryCategory) -> Unit,
     onDeleteMemory: (String) -> Unit,
+    onAddTimetableSlot: (Int, Int, String) -> Unit,
+    onDeleteTimetableSlot: (String) -> Unit,
     onBack: () -> Unit
 ) {
     var newKey by remember { mutableStateOf("") }
     var newValue by remember { mutableStateOf("") }
     var selectedCat by remember { mutableStateOf(MemoryCategory.PERSONAL) }
+    var showTimetableTab by remember { mutableStateOf(false) }
+    var ttTimeText by remember { mutableStateOf("07:00") }
+    var ttTitleText by remember { mutableStateOf("") }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = JarvisColors.ArcCyan,
@@ -145,9 +151,13 @@ fun BrainMemoryScreen(
             }
             Spacer(modifier = Modifier.height(8.dp))
             if (offlineModel.state == OfflineModelState.READY) {
-                OutlinedButton(onClick = onDeleteOfflineModel, modifier = Modifier.fillMaxWidth()) {
-                    Text("Remove 1.5GB Offline Model (Free Space)", color = JarvisColors.CrimsonAlert, fontSize = 12.sp)
-                }
+                Text(
+                    text = "✓ DEEP NEURAL BRAIN PERMANENTLY INTEGRATED",
+                    color = JarvisColors.EmeraldSpeak,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace
+                )
             } else if (offlineModel.state != OfflineModelState.DOWNLOADING) {
                 Button(
                     onClick = onDownloadOfflineModel,
@@ -159,7 +169,94 @@ fun BrainMemoryScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            listOf(false to "MEMORIES (${memories.size})", true to "TIMETABLE (${timetable.size})").forEach { (isTt, label) ->
+                val active = showTimetableTab == isTt
+                Text(
+                    text = label,
+                    color = if (active) JarvisColors.VoidBlack else JarvisColors.ArcCyan,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (active) JarvisColors.ArcCyan else Color(0xFF0E172A))
+                        .border(1.dp, JarvisColors.ArcCyan.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                        .clickable { showTimetableTab = isTt }
+                        .padding(vertical = 8.dp, horizontal = 10.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+        if (showTimetableTab) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedTextField(
+                    value = ttTimeText,
+                    onValueChange = { ttTimeText = it },
+                    label = { Text("HH:MM") },
+                    singleLine = true,
+                    colors = fieldColors,
+                    modifier = Modifier.weight(0.34f)
+                )
+                OutlinedTextField(
+                    value = ttTitleText,
+                    onValueChange = { ttTitleText = it },
+                    label = { Text("Task (e.g. Gym, Study)") },
+                    singleLine = true,
+                    colors = fieldColors,
+                    modifier = Modifier.weight(0.66f)
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Button(
+                onClick = {
+                    val parts = ttTimeText.trim().split(":")
+                    val h = parts.getOrNull(0)?.toIntOrNull()?.coerceIn(0, 23) ?: 8
+                    val m = parts.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 59) ?: 0
+                    if (ttTitleText.isNotBlank()) {
+                        onAddTimetableSlot(h, m, ttTitleText.trim())
+                        ttTitleText = ""
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = JarvisColors.ArcCyan, contentColor = JarvisColors.VoidBlack),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("ADD TIMETABLE REMINDER", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            LazyColumn(modifier = Modifier.weight(1f)) {
+                items(timetable, key = { it.id }) { slot ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFF0B1325))
+                            .border(1.dp, JarvisColors.PanelBorder, RoundedCornerShape(12.dp))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "%02d:%02d".format(slot.hour, slot.minute),
+                                color = JarvisColors.ArcCyan,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace
+                            )
+                            Text(text = slot.title, color = JarvisColors.TextPrimary, fontSize = 13.sp)
+                        }
+                        IconButton(onClick = { onDeleteTimetableSlot(slot.id) }, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = JarvisColors.CrimsonAlert)
+                        }
+                    }
+                }
+            }
+        } else {
         OutlinedTextField(
             value = newKey,
             onValueChange = { newKey = it },
@@ -249,6 +346,7 @@ fun BrainMemoryScreen(
                     }
                 }
             }
+        }
         }
     }
 }
