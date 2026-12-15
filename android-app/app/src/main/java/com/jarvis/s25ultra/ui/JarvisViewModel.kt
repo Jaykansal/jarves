@@ -409,9 +409,14 @@ class JarvisViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(memories = configRepository.loadMemoryEntries()) }
     }
 
-    fun deleteMemory(id: String) {
-        configRepository.deleteMemoryEntry(id)
-        _uiState.update { it.copy(memories = configRepository.loadMemoryEntries()) }
+    fun importMemoriesFromUri(uri: android.net.Uri) {
+        val added = configRepository.importMemoriesFromUri(uri)
+        _uiState.update {
+            it.copy(
+                memories = configRepository.loadMemoryEntries(),
+                statusBanner = if (added > 0) "Restored $added permanent memories!" else "Memory vault synced."
+            )
+        }
     }
 
     fun addTimetableSlot(hour: Int, minute: Int, title: String) {

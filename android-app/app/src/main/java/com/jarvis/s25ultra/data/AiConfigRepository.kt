@@ -1,6 +1,11 @@
 package com.jarvis.s25ultra.data
 
+import android.content.ContentValues
 import android.content.Context
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import com.jarvis.s25ultra.model.AiConfig
 import com.jarvis.s25ultra.model.AiProvider
 import com.jarvis.s25ultra.model.BrainState
@@ -12,8 +17,10 @@ import com.jarvis.s25ultra.model.TimetableSlot
 import org.json.JSONArray
 import org.json.JSONObject
 
-class AiConfigRepository(context: Context) {
+class AiConfigRepository(private val context: Context) {
     private val prefs = context.getSharedPreferences("jarvis_s25_prefs", Context.MODE_PRIVATE)
+    private val internalMemoryFile = java.io.File(context.filesDir, "enid_permanent_memories.json")
+    private val internalTimetableFile = java.io.File(context.filesDir, "enid_permanent_timetable.json")
 
     fun loadConfig(): AiConfig {
         // Migrate legacy v1 configs so ENID Independent Core, natural girl voice, and "enid" wake word take effect cleanly
@@ -108,7 +115,11 @@ class AiConfigRepository(context: Context) {
     }
 
     fun loadTimetable(): List<TimetableSlot> {
-        val raw = prefs.getString("enid_timetable_v1", null) ?: return emptyList()
+        val raw = prefs.getString("enid_timetable_v1", null)
+            ?: runCatching {
+                if (internalTimetableFile.exists()) internalTimetableFile.readText() else null
+            }.getOrNull()
+            ?: return emptyList()
         return runCatching {
             val arr = JSONArray(raw)
             buildList {
@@ -142,7 +153,9 @@ class AiConfigRepository(context: Context) {
                     .put("enabled", s.enabled)
             )
         }
-        prefs.edit().putString("enid_timetable_v1", arr.toString()).apply()
+        val jsonStr = arr.toString()
+        prefs.edit().putString("enid_timetable_v1", jsonStr).apply()
+        runCatching { internalTimetableFile.writeText(jsonStr) }
     }
 
     fun addOrUpdateTimetableSlot(slot: TimetableSlot) {
@@ -194,27 +207,18 @@ class AiConfigRepository(context: Context) {
 
     fun loadMemoryEntries(): List<MemoryEntry> {
         val rawArr = prefs.getString("jarvis_memory_entries_v2", null)
+            ?: runCatching {
+                if (internalMemoryFile.exists()) internalMemoryFile.readText() else null
+            }.getOrNull()
         if (!rawArr.isNullOrBlank()) {
-            return runCatching {
-                val arr = JSONArray(rawArr)
-                buildList {
-                    for (i in 0 until arr.length()) {
-                        val o = arr.getJSONObject(i)
-                        add(
-                            MemoryEntry(
-                                id = o.optString("id"),
-                                key = o.optString("key"),
-                                value = o.optString("value"),
-                                category = runCatching {
-                                    MemoryCategory.valueOf(o.optString("category", "PERSONAL"))
-                                }.getOrDefault(MemoryCategory.PERSONAL),
-                                importance = o.optInt("importance", 3),
-                                timestampMillis = o.optLong("timestamp", System.currentTimeMillis())
-                            )
-                        )
-                    }
+            val parsed = parseMemoryEntriesJson(rawArr)
+            if (parsed.isNotEmpty()) {
+                // Ensure both prefs and internal mirror stay synchronized
+                if (prefs.getString("jarvis_memory_entries_v2", null) == null) {
+                    prefs.edit().putString("jarvis_memory_entries_v2", rawArr).apply()
                 }
-            }.getOrDefault(emptyList())
+                return parsed
+            }
         }
 
         // Migrate legacy key-value memory if present
@@ -227,6 +231,29 @@ class AiConfigRepository(context: Context) {
         }
         if (migrated.isNotEmpty()) saveMemoryEntries(migrated)
         return migrated
+    }
+
+    private fun parseMemoryEntriesJson(rawArr: String): List<MemoryEntry> {
+        return runCatching {
+            val arr = JSONArray(rawArr)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    add(
+                        MemoryEntry(
+                            id = o.optString("id").ifBlank { java.util.UUID.randomUUID().toString() },
+                            key = o.optString("key"),
+                            value = o.optString("value"),
+                            category = runCatching {
+                                MemoryCategory.valueOf(o.optString("category", "PERSONAL"))
+                            }.getOrDefault(MemoryCategory.PERSONAL),
+                            importance = o.optInt("importance", 3),
+                            timestampMillis = o.optLong("timestamp", System.currentTimeMillis())
+                        )
+                    )
+                }
+            }
+        }.getOrDefault(emptyList())
     }
 
     private fun saveMemoryEntries(entries: List<MemoryEntry>) {
@@ -242,7 +269,66 @@ class AiConfigRepository(context: Context) {
                     .put("timestamp", e.timestampMillis)
             )
         }
-        prefs.edit().putString("jarvis_memory_entries_v2", arr.toString()).apply()
+        val jsonStr = arr.toString()
+        prefs.edit().putString("jarvis_memory_entries_v2", jsonStr).apply()
+        runCatching { internalMemoryFile.writeText(jsonStr) }
+        mirrorBackupToDocuments(jsonStr)
+    }
+
+    private fun mirrorBackupToDocuments(jsonStr: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        runCatching {
+            val resolver = context.contentResolver
+            val relPath = "${Environment.DIRECTORY_DOCUMENTS}/ENID_Vault"
+            val selection = "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?"
+            val args = arrayOf("enid_permanent_memories.json", "%ENID_Vault%")
+            var existingUri: Uri? = null
+            resolver.query(
+                MediaStore.Files.getContentUri("external"),
+                arrayOf(MediaStore.MediaColumns._ID),
+                selection,
+                args,
+                null
+            )?.use { c ->
+                if (c.moveToFirst()) {
+                    val id = c.getLong(0)
+                    existingUri = Uri.withAppendedPath(MediaStore.Files.getContentUri("external"), id.toString())
+                }
+            }
+
+            val targetUri = existingUri ?: resolver.insert(
+                MediaStore.Files.getContentUri("external"),
+                ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, "enid_permanent_memories.json")
+                    put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, relPath)
+                }
+            )
+            if (targetUri != null) {
+                resolver.openOutputStream(targetUri, "wt")?.use { os ->
+                    os.write(jsonStr.toByteArray(Charsets.UTF_8))
+                }
+            }
+        }
+    }
+
+    fun importMemoriesFromUri(uri: Uri): Int {
+        val raw = runCatching {
+            context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+        }.getOrNull().orEmpty()
+        if (raw.isBlank()) return 0
+        val imported = parseMemoryEntriesJson(raw)
+        if (imported.isEmpty()) return 0
+        val existing = loadMemoryEntries().toMutableList()
+        var added = 0
+        for (item in imported) {
+            if (existing.none { it.key.equals(item.key, ignoreCase = true) && it.value == item.value }) {
+                existing.add(item)
+                added++
+            }
+        }
+        saveMemoryEntries(existing.take(1000))
+        return added
     }
 
     fun getMemorySummary(limit: Int = 80): String {

@@ -159,6 +159,14 @@ private fun JarvisRootApp(viewModel: JarvisViewModel) {
         }
     }
 
+    val restoreMemoryLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.importMemoriesFromUri(uri)
+        }
+    }
+
     LaunchedEffect(Unit) {
         val base = mutableListOf(
             Manifest.permission.RECORD_AUDIO,
@@ -201,7 +209,7 @@ private fun JarvisRootApp(viewModel: JarvisViewModel) {
                 offlineModel = state.offlineModel,
                 onDownloadOfflineModel = { viewModel.startOfflineModelDownload() },
                 onAddMemory = { k, v, cat -> viewModel.addManualMemory(k, v, cat) },
-                onDeleteMemory = { id -> viewModel.deleteMemory(id) },
+                onRestoreMemories = { restoreMemoryLauncher.launch(arrayOf("application/json", "*/*")) },
                 onAddTimetableSlot = { h, m, title -> viewModel.addTimetableSlot(h, m, title) },
                 onDeleteTimetableSlot = { id -> viewModel.deleteTimetableSlot(id) },
                 onBack = { showBrainVault = false }

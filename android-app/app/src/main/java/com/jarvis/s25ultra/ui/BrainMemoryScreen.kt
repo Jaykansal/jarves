@@ -61,7 +61,7 @@ fun BrainMemoryScreen(
     offlineModel: OfflineModelStatus,
     onDownloadOfflineModel: () -> Unit,
     onAddMemory: (String, String, MemoryCategory) -> Unit,
-    onDeleteMemory: (String) -> Unit,
+    onRestoreMemories: () -> Unit,
     onAddTimetableSlot: (Int, Int, String) -> Unit,
     onDeleteTimetableSlot: (String) -> Unit,
     onBack: () -> Unit
@@ -308,42 +308,54 @@ fun BrainMemoryScreen(
             Text("SAVE TO PERSONAL MEMORY", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = "STORED MEMORIES (${memories.size})",
-            color = JarvisColors.TextSecondary,
-            fontSize = 11.sp,
-            fontFamily = FontFamily.Monospace
-        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "PERMANENT MEMORIES (${memories.size}) • AUTO-BACKED UP",
+                color = JarvisColors.TextSecondary,
+                fontSize = 10.sp,
+                fontFamily = FontFamily.Monospace
+            )
+            Text(
+                text = "RESTORE VAULT",
+                color = JarvisColors.ArcCyan,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xFF0E172A))
+                    .border(1.dp, JarvisColors.ArcCyan.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                    .clickable { onRestoreMemories() }
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            )
+        }
         Spacer(modifier = Modifier.height(6.dp))
 
         LazyColumn(modifier = Modifier.weight(1f)) {
             items(memories, key = { it.id }) { item ->
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(Color(0xFF0B1325))
                         .border(1.dp, JarvisColors.PanelBorder, RoundedCornerShape(12.dp))
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "${item.category.label.uppercase()} • ${item.key}",
-                            color = JarvisColors.ArcCyan,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace
-                        )
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(text = item.value, color = JarvisColors.TextPrimary, fontSize = 13.sp)
-                    }
-                    IconButton(onClick = { onDeleteMemory(item.id) }, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = JarvisColors.CrimsonAlert)
-                    }
+                    Text(
+                        text = "${item.category.label.uppercase()} • ${item.key}",
+                        color = JarvisColors.ArcCyan,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(text = item.value, color = JarvisColors.TextPrimary, fontSize = 13.sp)
                 }
             }
         }
